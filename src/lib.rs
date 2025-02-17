@@ -1,0 +1,12 @@
+//! cillworks works out what a flight of canal locks does with its water and its time:
+//! how much a boat takes from the summit, what side ponds save, how long a chamber takes
+//! to fill, what the gates and paddles hold back, and how the pounds between the locks
+//! rise and fall as boats work through.
+//!
+//! Lengths are in metres, volumes in cubic metres, flows in cubic metres a second,
+//! durations in seconds and masses in kilograms throughout; [`units`] reads quantities
+//! written in other units.
+
+pub mod units;
+
+pub use units::Kind;

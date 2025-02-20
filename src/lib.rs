@@ -7,6 +7,7 @@
 //! durations in seconds and masses in kilograms throughout; [`units`] reads quantities
 //! written in other units.
 
+pub mod chamber;
 pub mod units;
 
 pub use units::Kind;

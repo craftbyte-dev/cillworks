@@ -9,6 +9,7 @@
 
 pub mod boat;
 pub mod chamber;
+pub mod passage;
 pub mod units;
 
 pub use units::Kind;

@@ -5,6 +5,8 @@
 //! empty at 0 and full at its rise. Most chambers have upright walls; a turf sided chamber
 //! has banks that slope back above some height, and takes more water for the same rise.
 
+use crate::error::{gather, Error, Result};
+
 /// Banks that slope back above some height: `slope` metres out for each metre up, on each
 /// side.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,6 +90,11 @@ impl Chamber {
             }
         }
         out
+    }
+
+    /// Ok when the chamber can be used, or every reason it cannot.
+    pub fn check(&self) -> Result<()> {
+        gather(self.problems(), Error::Chamber)
     }
 
     /// The width of the water surface at a height in the chamber.

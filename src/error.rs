@@ -1,0 +1,30 @@
+//! The one error type every part of the crate returns, so a flight that goes wrong
+//! anywhere comes back to the command line the same way.
+
+use crate::units::Kind;
+
+/// Something that could not be worked out, and why.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum Error {
+    /// a quantity that could not be read
+    #[error("{text:?} is not a {kind}")]
+    Unit { text: String, kind: Kind },
+    /// a chamber that cannot be used
+    #[error("chamber {0}")]
+    Chamber(String),
+    /// a boat that cannot be used
+    #[error("boat {0}")]
+    Boat(String),
+}
+
+/// The crate's result.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Joins a list of problems into one error, or Ok when there are none.
+pub fn gather(problems: Vec<String>, make: fn(String) -> Error) -> Result<()> {
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(make(problems.join("; ")))
+    }
+}

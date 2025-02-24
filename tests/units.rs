@@ -88,7 +88,10 @@ fn what_is_not_a_quantity() {
         ("12 l/s", Kind::Volume),
     ] {
         let err = units::parse(text, kind).unwrap_err();
-        assert_eq!(err.kind, kind);
+        assert!(
+            matches!(err, cillworks::Error::Unit { kind: k, .. } if k == kind),
+            "{err:?}"
+        );
         assert!(err.to_string().contains(kind.to_string().as_str()), "{err}");
     }
 }
@@ -103,4 +106,17 @@ fn printing() {
     assert_eq!(units::minutes(425.0), "7 min 05 s");
     assert_eq!(units::minutes(-3.0), "0 s");
     assert_eq!(units::tonnes(18_640.0), "18.6 t");
+}
+
+#[test]
+fn errors_come_back_as_the_crate_error() {
+    let err = units::parse("6 furlongs", Kind::Length).unwrap_err();
+    assert_eq!(
+        err,
+        cillworks::Error::Unit {
+            text: "6 furlongs".into(),
+            kind: Kind::Length
+        }
+    );
+    assert_eq!(err.to_string(), "\"6 furlongs\" is not a length");
 }

@@ -60,3 +60,14 @@ fn what_cannot_be_a_boat() {
     assert_eq!(p.len(), 4, "{p:?}");
     assert!(Boat::new("Full", 10.0, 2.0, 0.5, 1.0).problems().is_empty());
 }
+
+#[test]
+fn check_gathers_every_problem() {
+    assert!(Boat::of_kind("cruiser").unwrap().check().is_ok());
+    let err = Boat::new("Odd", 0.0, 2.0, 0.5, 0.0).check().unwrap_err();
+    assert!(matches!(err, cillworks::Error::Boat(_)));
+    assert_eq!(
+        err.to_string(),
+        "boat Odd: the length must be more than nothing; Odd: the block coefficient must be above 0 and at most 1"
+    );
+}

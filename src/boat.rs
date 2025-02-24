@@ -4,6 +4,7 @@
 //! boat that floats into a chamber pushes its own volume of water out ahead of it.
 
 use crate::chamber::Chamber;
+use crate::error::{gather, Error, Result};
 use crate::units::WATER;
 
 /// The room a boat should have each side and at each end, m: a hand's breadth beside
@@ -77,6 +78,11 @@ impl Boat {
             ));
         }
         out
+    }
+
+    /// Ok when the boat can be used, or every reason she cannot.
+    pub fn check(&self) -> Result<()> {
+        gather(self.problems(), Error::Boat)
     }
 
     /// The water the boat pushes aside, m3.

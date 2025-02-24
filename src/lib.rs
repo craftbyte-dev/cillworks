@@ -9,7 +9,9 @@
 
 pub mod boat;
 pub mod chamber;
+pub mod error;
 pub mod passage;
 pub mod units;
 
+pub use error::{Error, Result};
 pub use units::Kind;

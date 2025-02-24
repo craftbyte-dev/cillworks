@@ -77,3 +77,16 @@ fn what_cannot_be_a_chamber() {
     });
     assert!(c.problems()[0].contains("batter"));
 }
+
+#[test]
+fn check_gathers_every_problem() {
+    assert!(narrow().check().is_ok());
+    let mut c = narrow();
+    c.width = 0.0;
+    c.rise = 0.0;
+    let err = c.check().unwrap_err();
+    assert!(matches!(err, cillworks::Error::Chamber(_)));
+    let text = err.to_string();
+    assert!(text.starts_with("chamber Narrow: the width"), "{text}");
+    assert!(text.contains("; Narrow: the rise"), "{text}");
+}

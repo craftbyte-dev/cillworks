@@ -2,6 +2,7 @@
 //! "19,000 gal", "0.4 m3/s", "12 Ml/d", "8 min" or "25 t". Each kind has a base unit the
 //! rest of the crate works in, and a bare number is taken in it.
 
+use crate::error::{Error, Result};
 use std::fmt;
 
 /// Standard gravity, m/s2.
@@ -13,19 +14,6 @@ pub const WATER: f64 = 1000.0;
 
 /// An imperial gallon in cubic metres, the gallon British canal records are kept in.
 pub const GALLON: f64 = 0.004_546_09;
-
-/// A quantity that could not be read.
-#[derive(Debug, Clone, PartialEq)]
-pub struct UnitError {
-    pub text: String,
-    pub kind: Kind,
-}
-
-impl fmt::Display for UnitError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} is not a {}", self.text, self.kind)
-    }
-}
 
 /// What a quantity measures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,8 +95,8 @@ impl fmt::Display for Kind {
 }
 
 /// Reads a quantity of the given kind into its base unit.
-pub fn parse(text: &str, kind: Kind) -> Result<f64, UnitError> {
-    let fail = || UnitError {
+pub fn parse(text: &str, kind: Kind) -> Result<f64> {
+    let fail = || Error::Unit {
         text: text.to_string(),
         kind,
     };

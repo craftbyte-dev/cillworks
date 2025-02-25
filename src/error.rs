@@ -15,6 +15,9 @@ pub enum Error {
     /// a boat that cannot be used
     #[error("boat {0}")]
     Boat(String),
+    /// side ponds that cannot be worked
+    #[error("side ponds: {0}")]
+    Ponds(String),
 }
 
 /// The crate's result.

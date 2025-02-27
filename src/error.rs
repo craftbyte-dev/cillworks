@@ -18,6 +18,9 @@ pub enum Error {
     /// side ponds that cannot be worked
     #[error("side ponds: {0}")]
     Ponds(String),
+    /// paddles that cannot fill or empty a chamber
+    #[error("filling: {0}")]
+    Filling(String),
 }
 
 /// The crate's result.

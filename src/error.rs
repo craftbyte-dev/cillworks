@@ -21,6 +21,9 @@ pub enum Error {
     /// paddles that cannot fill or empty a chamber
     #[error("filling: {0}")]
     Filling(String),
+    /// gates that cannot be set or loaded
+    #[error("gates: {0}")]
+    Gates(String),
 }
 
 /// The crate's result.

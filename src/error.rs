@@ -24,6 +24,9 @@ pub enum Error {
     /// gates that cannot be set or loaded
     #[error("gates: {0}")]
     Gates(String),
+    /// paddle gear that cannot be wound
+    #[error("paddle gear: {0}")]
+    Paddle(String),
 }
 
 /// The crate's result.

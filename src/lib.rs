@@ -12,6 +12,7 @@ pub mod chamber;
 pub mod error;
 pub mod filling;
 pub mod gates;
+pub mod paddlegear;
 pub mod passage;
 pub mod sidepond;
 pub mod units;

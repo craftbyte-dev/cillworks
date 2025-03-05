@@ -27,6 +27,9 @@ pub enum Error {
     /// paddle gear that cannot be wound
     #[error("paddle gear: {0}")]
     Paddle(String),
+    /// a pound that cannot be used
+    #[error("pound {0}")]
+    Pound(String),
 }
 
 /// The crate's result.

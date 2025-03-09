@@ -11,6 +11,7 @@ pub mod boat;
 pub mod chamber;
 pub mod error;
 pub mod filling;
+pub mod flight;
 pub mod gates;
 pub mod losses;
 pub mod paddlegear;

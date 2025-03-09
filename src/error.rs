@@ -30,6 +30,9 @@ pub enum Error {
     /// a pound that cannot be used
     #[error("pound {0}")]
     Pound(String),
+    /// a flight that cannot be worked
+    #[error("flight {0}")]
+    Flight(String),
 }
 
 /// The crate's result.

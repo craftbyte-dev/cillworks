@@ -18,6 +18,7 @@ pub mod paddlegear;
 pub mod passage;
 pub mod pound;
 pub mod sidepond;
+pub mod spec;
 pub mod units;
 
 pub use error::{Error, Result};

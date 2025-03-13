@@ -1,0 +1,126 @@
+use cillworks::boat::Boat;
+use cillworks::chamber::Chamber;
+use cillworks::flight::{Flight, Lock, Reach, Step};
+use cillworks::passage::{Direction, Level};
+use cillworks::pound::Pound;
+use cillworks::working::{Body, Works};
+
+fn reach(name: &str, length: f64, level: f64) -> Reach {
+    Reach {
+        pound: Pound::new(name, length, 5.0, 1.2),
+        level,
+    }
+}
+
+fn step(name: &str, rise: f64, below: Option<Reach>) -> Step {
+    Step {
+        lock: Lock::new(Chamber::new(name, 22.0, 2.3, rise)),
+        below,
+    }
+}
+
+/// Three narrow locks with long pounds between: nothing much moves the levels.
+fn long_flight() -> Flight {
+    Flight {
+        name: "Long".into(),
+        top: reach("Summit", 50_000.0, 100.0),
+        steps: vec![
+            step("Lock 1", 2.0, Some(reach("Pound 1", 20_000.0, 98.0))),
+            step("Lock 2", 2.0, Some(reach("Pound 2", 20_000.0, 96.0))),
+            step("Lock 3", 2.0, Some(reach("Bottom", 50_000.0, 94.0))),
+        ],
+    }
+}
+
+fn boat() -> Boat {
+    Boat::of_kind("narrowboat").unwrap()
+}
+
+#[test]
+fn a_boat_down_a_flight_set_for_her_takes_nothing_from_the_top() {
+    let mut w = Works::new(&long_flight(), Level::Full).unwrap();
+    let p = w.pass(&boat(), Direction::Down);
+    assert_eq!(p.turned, 0);
+    assert!(p.from_top.abs() < 0.5, "{}", p.from_top);
+    // each lock passed its lockful down, and the two between ran over the bywashes, so
+    // the bottom has all three
+    let lockful = 22.0 * 2.3 * 2.0;
+    assert!(
+        (p.to_bottom - 3.0 * lockful).abs() < 1.0,
+        "{} {lockful}",
+        p.to_bottom
+    );
+    // the second pound passes on the first's surplus with its own
+    assert!((p.spilt[1] - lockful).abs() < 1.0, "{:?}", p.spilt);
+    assert!((p.spilt[2] - 2.0 * lockful).abs() < 1.0, "{:?}", p.spilt);
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    // and the chambers are left empty behind her, within what the bywash took off the
+    // pound below after she left
+    for i in 0..3 {
+        assert!((w.level(Body::Chamber(i)) - w.level(w.below(i))).abs() < 0.01);
+    }
+}
+
+#[test]
+fn coming_up_against_the_flight_takes_a_lockful_from_the_top() {
+    let mut w = Works::new(&long_flight(), Level::Full).unwrap();
+    let p = w.pass(&boat(), Direction::Up);
+    assert_eq!(p.turned, 3);
+    let lockful = 22.0 * 2.3 * 2.0;
+    assert!((p.from_top - lockful).abs() < 1.0, "{}", p.from_top);
+    // the bottom took a lockful from each chamber she emptied to come in
+    assert!((p.to_bottom - lockful).abs() < 1.0, "{}", p.to_bottom);
+    // a down boat after her finds the flight set and takes nothing more
+    let p2 = w.pass(&boat(), Direction::Down);
+    assert_eq!(p2.turned, 0);
+    assert!(p2.from_top.abs() < 0.5);
+}
+
+#[test]
+fn a_short_pound_falls_and_spills() {
+    let mut f = long_flight();
+    f.steps[0].below = Some(reach("Short", 25.0, 98.0));
+    // coming up, the chamber below the short pound fills from it
+    // the pound and the chamber meet some 0.4 m down: enough for a narrowboat, not for
+    // a laden boat drawing 0.8 m
+    let laden = Boat::new("Laden", 21.0, 2.1, 0.8, 0.85);
+    let mut w = Works::new(&f, Level::Empty).unwrap();
+    let p = w.pass(&boat(), Direction::Up);
+    let short = 1;
+    assert!(
+        p.lowest[short] < 0.85 && p.lowest[short] > 0.75,
+        "{:?}",
+        p.lowest
+    );
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    let mut w = Works::new(&f, Level::Empty).unwrap();
+    let p = w.pass(&laden, Direction::Up);
+    assert_eq!(p.warnings.len(), 1, "{:?}", p.warnings);
+    assert!(
+        p.warnings.iter().any(|m| m.starts_with("Short fell to")),
+        "{:?}",
+        p.warnings
+    );
+    // going down, the chamber above empties into it and the bywash takes the surplus
+    let mut w = Works::new(&f, Level::Full).unwrap();
+    let p = w.pass(&boat(), Direction::Down);
+    assert!(p.spilt[short] > 0.0, "{:?}", p.spilt);
+    assert!(w.depth(short) <= 1.2 + 1e-6);
+}
+
+#[test]
+fn equalising_keeps_the_content() {
+    let mut w = Works::new(&long_flight(), Level::Empty).unwrap();
+    let a = Body::Chamber(1);
+    let b = Body::Reach(1);
+    let total = w.content(a) + w.content(b);
+    let moved = w.equalise(a, b);
+    assert!(
+        moved < 0.0,
+        "the chamber took water from the pound above: {moved}"
+    );
+    assert!((w.content(a) + w.content(b) - total).abs() < 1e-6);
+    assert!((w.level(a) - w.level(b)).abs() < 1e-6);
+    assert_eq!(w.above(0), Body::Reach(0));
+    assert_eq!(w.below(2), Body::Reach(3));
+}

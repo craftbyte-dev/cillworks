@@ -14,6 +14,7 @@ pub mod filling;
 pub mod flight;
 pub mod gates;
 pub mod losses;
+pub mod packing;
 pub mod paddlegear;
 pub mod passage;
 pub mod pound;

@@ -20,6 +20,7 @@ pub mod passage;
 pub mod pound;
 pub mod sidepond;
 pub mod spec;
+pub mod timing;
 pub mod units;
 pub mod working;
 

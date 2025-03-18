@@ -7,6 +7,7 @@
 
 use crate::chamber::Chamber;
 use crate::error::{Error, Result};
+use crate::filling::Paddle;
 use crate::losses::Leak;
 use crate::pound::Pound;
 use crate::sidepond::Pond;
@@ -28,10 +29,22 @@ pub struct Lock {
     /// what the bottom gates let by
     pub leak: Leak,
     pub ponds: Vec<Pond>,
+    /// the paddles at the top gates, that fill the chamber
+    pub top_paddles: Vec<Paddle>,
+    /// the paddles at the bottom gates, that empty it
+    pub bottom_paddles: Vec<Paddle>,
 }
 
 impl Lock {
+    /// A lock with a pair of ground paddles at each end, sized as most are to fill the
+    /// chamber in some five minutes: together a three hundredth of its area.
     pub fn new(chamber: Chamber) -> Lock {
+        let each = chamber.length * chamber.width / 600.0;
+        let pair = |end: &str| {
+            ["left", "right"]
+                .map(|side| Paddle::ground(&format!("{end} {side}"), each, 0.65, 20.0))
+                .to_vec()
+        };
         Lock {
             chamber,
             leak: Leak {
@@ -39,6 +52,8 @@ impl Lock {
                 head: 1.0,
             },
             ponds: Vec::new(),
+            top_paddles: pair("top"),
+            bottom_paddles: pair("bottom"),
         }
     }
 

@@ -124,3 +124,38 @@ fn equalising_keeps_the_content() {
     assert_eq!(w.above(0), Body::Reach(0));
     assert_eq!(w.below(2), Body::Reach(3));
 }
+
+#[test]
+fn one_lock_at_a_time() {
+    let mut w = Works::new(&long_flight(), Level::Full).unwrap();
+    // a full chamber stands against a boat coming up and ready for one going down
+    assert!(w.against(2, Direction::Up));
+    assert!(!w.against(2, Direction::Down));
+    assert_eq!(w.sides(1, Direction::Up), (Body::Reach(2), Body::Reach(1)));
+    let mut warnings = Vec::new();
+    assert!(w.work(2, Direction::Up, true, &mut warnings));
+    // she leaves it full, ready for a boat down and against one up
+    assert!(!w.against(2, Direction::Down));
+    assert!(w.against(2, Direction::Up));
+    assert!(!w.work(2, Direction::Down, true, &mut warnings));
+    assert!(warnings.is_empty());
+    assert_eq!(w.depths().len(), 4);
+}
+
+#[test]
+fn a_bank_overtopped_is_reported() {
+    let mut f = long_flight();
+    let mut tiny = reach("Tiny", 12.0, 98.0);
+    tiny.pound.weir = None;
+    tiny.pound.bank = 1.3;
+    f.steps[0].below = Some(tiny);
+    let mut w = Works::new(&f, Level::Full).unwrap();
+    let p = w.pass(&boat(), Direction::Down);
+    assert!(
+        p.warnings
+            .iter()
+            .any(|m| m == "Tiny rose over the bank at Lock 1"),
+        "{:?}",
+        p.warnings
+    );
+}

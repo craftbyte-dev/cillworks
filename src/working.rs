@@ -305,15 +305,83 @@ impl Works {
         }
     }
 
+    /// The bodies a boat going one way through a chamber comes from and goes to.
+    pub fn sides(&self, i: usize, direction: Direction) -> (Body, Body) {
+        match direction {
+            Direction::Down => (self.above(i), self.below(i)),
+            Direction::Up => (self.below(i), self.above(i)),
+        }
+    }
+
+    /// Whether a chamber stands against a boat going one way: not level with the side
+    /// she comes from.
+    pub fn against(&self, i: usize, direction: Direction) -> bool {
+        let (from, _) = self.sides(i, direction);
+        (self.level(Body::Chamber(i)) - self.level(from)).abs() > SET
+    }
+
+    /// The depth of every pound, top first.
+    pub fn depths(&self) -> Vec<f64> {
+        (0..self.reaches.len()).map(|r| self.depth(r)).collect()
+    }
+
+    /// Takes a boat through one chamber: sets its staircase first when she is entering
+    /// one and `careful`, turns the chamber if it is against her, and levels it with the
+    /// side she is going to. Returns whether it had to be turned.
+    pub fn work(
+        &mut self,
+        i: usize,
+        direction: Direction,
+        careful: bool,
+        warnings: &mut Vec<String>,
+    ) -> bool {
+        let (from, to) = self.sides(i, direction);
+        let lockful = self.flight.steps[i].lock.chamber.lockful();
+        let staircases = self.flight.staircases();
+        let entering = staircases.iter().find(|g| match direction {
+            Direction::Down => g[0] == i,
+            Direction::Up => g[g.len() - 1] == i,
+        });
+        if let (Some(group), true) = (entering, careful) {
+            self.set_staircase(group, direction);
+        }
+        let mut turned = false;
+        for (k, body) in [from, to].into_iter().enumerate() {
+            let moved = match body {
+                Body::Chamber(j) => {
+                    let before = self.content(Body::Chamber(i));
+                    self.level_pair(i.min(j), warnings);
+                    before - self.content(Body::Chamber(i))
+                }
+                Body::Reach(_) => self.equalise(Body::Chamber(i), body),
+            };
+            if k == 0 && moved.abs() > 0.01 * lockful {
+                turned = true;
+            }
+        }
+        for body in [from, to] {
+            if let Body::Reach(r) = body {
+                let pound = &self.flight.reaches()[r].pound;
+                if self.depth(r) > pound.bank {
+                    warnings.push(format!(
+                        "{} rose over the bank at {}",
+                        pound.name,
+                        self.flight.steps[i].lock.name()
+                    ));
+                }
+            }
+        }
+        turned
+    }
+
     /// Works a boat through the whole flight one way, setting each staircase first as
     /// its rules ask when `careful`, or taking each as she finds it when not.
     pub fn pass_with(&mut self, boat: &Boat, direction: Direction, careful: bool) -> Passage {
-        let staircases = self.flight.staircases();
         let n = self.flight.steps.len();
         let reaches = self.reaches.len();
         let top_before = self.reaches[0];
         let bottom_before = self.reaches[reaches - 1];
-        let mut lowest: Vec<f64> = (0..reaches).map(|r| self.depth(r)).collect();
+        let mut lowest = self.depths();
         let mut turned = 0;
         let mut warnings = Vec::new();
         let order: Vec<usize> = match direction {
@@ -321,46 +389,9 @@ impl Works {
             Direction::Up => (0..n).rev().collect(),
         };
         for i in order {
-            let (from, to) = match direction {
-                Direction::Down => (self.above(i), self.below(i)),
-                Direction::Up => (self.below(i), self.above(i)),
-            };
-            let lockful = self.flight.steps[i].lock.chamber.lockful();
-            let entering = staircases.iter().find(|g| match direction {
-                Direction::Down => g[0] == i,
-                Direction::Up => g[g.len() - 1] == i,
-            });
-            if let (Some(group), true) = (entering, careful) {
-                self.set_staircase(group, direction);
-            }
-            // set the chamber for her if it is not, then take her through
-            for (k, body) in [from, to].into_iter().enumerate() {
-                let moved = match body {
-                    Body::Chamber(j) => {
-                        let before = self.content(Body::Chamber(i));
-                        self.level_pair(i.min(j), &mut warnings);
-                        before - self.content(Body::Chamber(i))
-                    }
-                    Body::Reach(_) => self.equalise(Body::Chamber(i), body),
-                };
-                if k == 0 && moved.abs() > 0.01 * lockful {
-                    turned += 1;
-                }
-            }
-            for (r, low) in lowest.iter_mut().enumerate() {
-                *low = low.min(self.depth(r));
-            }
-            for body in [from, to] {
-                if let Body::Reach(r) = body {
-                    let pound = &self.flight.reaches()[r].pound;
-                    if self.depth(r) > pound.bank {
-                        warnings.push(format!(
-                            "{} rose over the bank at {}",
-                            pound.name,
-                            self.flight.steps[i].lock.name()
-                        ));
-                    }
-                }
+            turned += usize::from(self.work(i, direction, careful, &mut warnings));
+            for (low, now) in lowest.iter_mut().zip(self.depths()) {
+                *low = low.min(now);
             }
         }
         let spilt = self.spill();

@@ -36,6 +36,9 @@ pub enum Error {
     /// a flight file that cannot be read
     #[error("{0}")]
     File(String),
+    /// a day that cannot be worked
+    #[error("schedule: {0}")]
+    Schedule(String),
 }
 
 /// The crate's result.

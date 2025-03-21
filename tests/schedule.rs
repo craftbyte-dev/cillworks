@@ -1,0 +1,173 @@
+use cillworks::boat::Boat;
+use cillworks::chamber::Chamber;
+use cillworks::flight::{Flight, Lock, Reach, Step};
+use cillworks::passage::{Direction, Level};
+use cillworks::pound::Pound;
+use cillworks::schedule::{self, Arrival, Policy, Settings};
+
+fn reach(name: &str, length: f64, level: f64) -> Reach {
+    Reach {
+        pound: Pound::new(name, length, 5.0, 1.2),
+        level,
+    }
+}
+
+fn step(name: &str, below: Option<Reach>) -> Step {
+    Step {
+        lock: Lock::new(Chamber::new(name, 22.0, 2.3, 2.0)),
+        below,
+    }
+}
+
+/// Three narrow locks 300 m apart.
+fn flight() -> Flight {
+    Flight {
+        name: "Three".into(),
+        top: reach("Summit", 20_000.0, 106.0),
+        steps: vec![
+            step("Lock 1", Some(reach("Pound 1", 300.0, 104.0))),
+            step("Lock 2", Some(reach("Pound 2", 300.0, 102.0))),
+            step("Lock 3", Some(reach("Bottom", 20_000.0, 100.0))),
+        ],
+    }
+}
+
+fn nb(name: &str) -> Boat {
+    Boat::new(name, 18.0, 2.08, 0.6, 0.8)
+}
+
+fn arrive(name: &str, direction: Direction, at: f64) -> Arrival {
+    Arrival {
+        boat: nb(name),
+        direction,
+        at,
+    }
+}
+
+#[test]
+fn one_boat_down() {
+    let s = Settings {
+        start: Level::Full,
+        ..Settings::default()
+    };
+    let day = schedule::run(&flight(), &[arrive("Ada", Direction::Down, 0.0)], s).unwrap();
+    assert_eq!(day.logs.len(), 1);
+    let log = &day.logs[0];
+    assert_eq!(log.waited, 0.0);
+    assert_eq!(day.lockages, vec![1, 1, 1]);
+    assert_eq!(day.turned, vec![0, 0, 0]);
+    // three passages and two pounds of 300 m at 0.9 m/s
+    assert!(
+        log.through() > 2.0 * 300.0 / 0.9 + 3.0 * 400.0,
+        "{}",
+        log.through()
+    );
+    assert!(
+        log.through() < 2.0 * 300.0 / 0.9 + 3.0 * 900.0,
+        "{}",
+        log.through()
+    );
+    assert!(day.from_top.abs() < 1.0);
+    assert!((day.last() - log.finished).abs() < 1e-9);
+}
+
+#[test]
+fn the_second_boat_waits_her_turn() {
+    let s = Settings {
+        start: Level::Full,
+        share: 0,
+        ..Settings::default()
+    };
+    let arrivals = [
+        arrive("Ada", Direction::Down, 0.0),
+        arrive("Bea", Direction::Down, 60.0),
+    ];
+    let day = schedule::run(&flight(), &arrivals, s).unwrap();
+    assert_eq!(day.logs[0].waited, 0.0);
+    assert!(day.logs[1].waited > 0.0);
+    // the locks Ada left empty must be filled again for Bea
+    assert_eq!(day.turned, vec![1, 1, 1]);
+    assert_eq!(day.lockages, vec![2, 2, 2]);
+    assert!(day.logs[1].finished > day.logs[0].finished);
+    assert!(day.mean_wait() > 0.0);
+}
+
+#[test]
+fn boats_going_the_same_way_share() {
+    let s = Settings {
+        start: Level::Full,
+        hold: 120.0,
+        ..Settings::default()
+    };
+    let broad = |mut f: Flight| {
+        for st in &mut f.steps {
+            st.lock.chamber.width = 4.4;
+        }
+        f
+    };
+    let arrivals = [
+        arrive("Ada", Direction::Down, 0.0),
+        arrive("Bea", Direction::Down, 30.0),
+    ];
+    let day = schedule::run(&broad(flight()), &arrivals, s).unwrap();
+    // Ada waits for Bea, seen coming, and they go down together
+    assert!(day.logs.iter().all(|l| l.shared == 3), "{:?}", day.logs);
+    assert_eq!(day.lockages, vec![1, 1, 1]);
+    assert!((day.logs[0].waited - 30.0).abs() < 1e-9);
+    // with nobody coming the hold is time lost
+    let alone = schedule::run(&broad(flight()), &arrivals[..1], s).unwrap();
+    assert!((alone.logs[0].waited - 3.0 * 120.0).abs() < 1e-9);
+    let unheld = Settings { hold: 0.0, ..s };
+    let day = schedule::run(&broad(flight()), &arrivals, unheld).unwrap();
+    assert_eq!(day.lockages, vec![2, 2, 2]);
+}
+
+#[test]
+fn a_keeper_who_takes_the_ready_boat_turns_fewer_locks() {
+    let mut arrivals = Vec::new();
+    for k in 0..6 {
+        let t = k as f64 * 400.0;
+        arrivals.push(arrive(&format!("Down {k}"), Direction::Down, t));
+        arrivals.push(arrive(&format!("Up {k}"), Direction::Up, t + 50.0));
+    }
+    let fifo = Settings {
+        share: 0,
+        ..Settings::default()
+    };
+    let ready = Settings {
+        policy: Policy::Ready,
+        ..fifo
+    };
+    let a = schedule::run(&flight(), &arrivals, fifo).unwrap();
+    let b = schedule::run(&flight(), &arrivals, ready).unwrap();
+    let turns = |d: &schedule::Day| d.turned.iter().sum::<usize>();
+    assert!(turns(&b) <= turns(&a), "{} {}", turns(&b), turns(&a));
+    assert!(
+        b.from_top <= a.from_top + 1.0,
+        "{} {}",
+        b.from_top,
+        a.from_top
+    );
+    assert_eq!(a.logs.len(), 12);
+    assert!(a.logs.iter().all(|l| l.finished.is_finite()));
+}
+
+#[test]
+fn boats_that_cannot_use_the_flight() {
+    let wide = Arrival {
+        boat: Boat::of_kind("widebeam").unwrap(),
+        direction: Direction::Up,
+        at: 0.0,
+    };
+    let day = schedule::run(&flight(), &[wide], Settings::default()).unwrap();
+    assert!(day.logs.is_empty());
+    assert!(day.warnings[0].starts_with("turned away: widebeam is 3.66 m in the beam"));
+    let still = Settings {
+        speed: 0.0,
+        ..Settings::default()
+    };
+    assert!(schedule::run(&flight(), &[], still)
+        .unwrap_err()
+        .to_string()
+        .starts_with("schedule: "));
+}

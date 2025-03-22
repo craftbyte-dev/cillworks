@@ -22,6 +22,7 @@ pub mod schedule;
 pub mod sidepond;
 pub mod spec;
 pub mod timing;
+pub mod traffic;
 pub mod units;
 pub mod working;
 

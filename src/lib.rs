@@ -18,6 +18,7 @@ pub mod packing;
 pub mod paddlegear;
 pub mod passage;
 pub mod pound;
+pub mod reservoir;
 pub mod schedule;
 pub mod sidepond;
 pub mod spec;

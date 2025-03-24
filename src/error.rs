@@ -39,6 +39,9 @@ pub enum Error {
     /// a day that cannot be worked
     #[error("schedule: {0}")]
     Schedule(String),
+    /// a reservoir that cannot be worked
+    #[error("reservoir {0}")]
+    Reservoir(String),
 }
 
 /// The crate's result.

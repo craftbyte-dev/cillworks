@@ -42,6 +42,9 @@ pub enum Error {
     /// a reservoir that cannot be worked
     #[error("reservoir {0}")]
     Reservoir(String),
+    /// a summit that cannot be worked
+    #[error("summit: {0}")]
+    Summit(String),
 }
 
 /// The crate's result.

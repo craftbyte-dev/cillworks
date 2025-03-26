@@ -22,6 +22,7 @@ pub mod reservoir;
 pub mod schedule;
 pub mod sidepond;
 pub mod spec;
+pub mod summit;
 pub mod timing;
 pub mod traffic;
 pub mod units;

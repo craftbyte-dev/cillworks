@@ -20,6 +20,7 @@ pub mod passage;
 pub mod pound;
 pub mod reservoir;
 pub mod schedule;
+pub mod season;
 pub mod sidepond;
 pub mod spec;
 pub mod summit;

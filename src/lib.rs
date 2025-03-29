@@ -13,6 +13,7 @@ pub mod error;
 pub mod filling;
 pub mod flight;
 pub mod gates;
+pub mod gauges;
 pub mod losses;
 pub mod packing;
 pub mod paddlegear;

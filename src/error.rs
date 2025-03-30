@@ -45,6 +45,9 @@ pub enum Error {
     /// a summit that cannot be worked
     #[error("summit: {0}")]
     Summit(String),
+    /// output that could not be written
+    #[error("writing: {0}")]
+    Io(String),
 }
 
 /// The crate's result.

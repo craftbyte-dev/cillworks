@@ -1,0 +1,93 @@
+mod common;
+
+use cillworks::cli::{FAILED, OK};
+use common::{flight_file, run};
+
+#[test]
+fn side_ponds_on_a_broad_chamber() {
+    let r = run(&[
+        "ponds", "--length", "22m", "--width", "4.4m", "--rise", "3m", "--count", "4",
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert_eq!(
+        lines[0],
+        "A lockful of 290 m3 rising 3.00 m, ponds the size of the chamber"
+    );
+    assert_eq!(lines.len(), 3 + 4);
+    // one pond saves a third, two a half
+    assert!(
+        lines[3].starts_with("    1      194 m3   33.3%   33.3%  1.00 m"),
+        "{}",
+        lines[3]
+    );
+    assert!(
+        lines[4].starts_with("    2      145 m3   50.0%   50.0%  1.50, 0.75 m"),
+        "{}",
+        lines[4]
+    );
+    // smaller ponds fall short of the ideal
+    let r = run(&[
+        "ponds", "--length", "22m", "--width", "4.4m", "--rise", "3m", "--count", "2", "--area",
+        "50m2",
+    ]);
+    assert!(r.out.contains("ponds of 50 m2 each"));
+    let two = r.out.lines().nth(4).unwrap();
+    // ponds of 50 m2 beside a 97 m2 chamber save 36 per cent of the ideal 50
+    assert!(two.contains("185 m3   36.4%   50.0%"), "{two}");
+    let r = run(&[
+        "ponds", "--length", "22m", "--width", "4.4m", "--rise", "3m", "--count", "0",
+    ]);
+    assert_eq!(r.code, FAILED);
+    assert!(r.err.contains("from 1 to 8"));
+}
+
+#[test]
+fn filling_every_lock() {
+    let path = flight_file("fill.toml");
+    let r = run(&["fill", &path]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert_eq!(lines.len(), 6);
+    assert!(lines[0].starts_with("lock "));
+    assert!(lines[1].starts_with("Lock 1 "));
+    // every chamber here is alike and fills in about five minutes
+    assert!(lines[1].contains(" min "), "{}", lines[1]);
+    assert!(lines[1].ends_with("m/min"));
+}
+
+#[test]
+fn following_one_lock_fill() {
+    let path = flight_file("fill-one.toml");
+    let r = run(&["fill", &path, "--lock", "lock 2", "--every", "60"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert!(
+        lines[0].starts_with("Lock 2 filling through 2 paddles: full in "),
+        "{}",
+        lines[0]
+    );
+    assert_eq!(
+        lines[1].split_whitespace().collect::<Vec<_>>(),
+        ["time", "level", "flow"]
+    );
+    assert!(
+        lines[2].trim_start().starts_with("0 s   0.00 m"),
+        "{}",
+        lines[2]
+    );
+    assert!(
+        lines[3].trim_start().starts_with("1 min 00 s"),
+        "{}",
+        lines[3]
+    );
+    // the last line is the chamber all but full
+    assert!(
+        lines.last().unwrap().contains("2.17 m") || lines.last().unwrap().contains("2.18 m"),
+        "{}",
+        r.out
+    );
+    let r = run(&["fill", &path, "--lock", "Lock 9"]);
+    assert_eq!(r.code, FAILED);
+    assert!(r.err.contains("no lock called \"Lock 9\""), "{}", r.err);
+}

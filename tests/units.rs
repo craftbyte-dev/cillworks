@@ -120,3 +120,17 @@ fn errors_come_back_as_the_crate_error() {
     );
     assert_eq!(err.to_string(), "\"6 furlongs\" is not a length");
 }
+
+#[test]
+fn forces() {
+    assert!(close(units::parse("250 N", Kind::Force).unwrap(), 250.0));
+    assert!(close(units::parse("1.5 kN", Kind::Force).unwrap(), 1500.0));
+    assert!(close(units::parse("10 kgf", Kind::Force).unwrap(), 98.0665));
+    assert!(close(
+        units::parse("50 lbf", Kind::Force).unwrap(),
+        222.411_080_8
+    ));
+    assert!(units::parse("50 kg", Kind::Force).is_err());
+    assert_eq!(units::force(249.6), "250 N");
+    assert_eq!(units::force(127_100.0), "127.1 kN");
+}

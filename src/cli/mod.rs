@@ -14,6 +14,7 @@ macro_rules! say {
 }
 
 mod fill;
+mod gates;
 mod info;
 mod lockful;
 mod ponds;
@@ -84,6 +85,54 @@ enum Command {
         #[arg(long)]
         area: Option<String>,
     },
+    /// The loads on a pair of mitre gates, and when a boater can push one open
+    Gates {
+        /// the chamber's width between the quoins
+        #[arg(long)]
+        width: String,
+        /// the water over the cill on the deep side
+        #[arg(long)]
+        high: String,
+        /// the water over the cill on the shallow side
+        #[arg(long, default_value = "0")]
+        low: String,
+        /// each leaf's angle to the line across, in degrees; one in three when left out
+        #[arg(long)]
+        angle: Option<f64>,
+        /// the balance beam's length
+        #[arg(long, default_value = "4 m")]
+        beam: String,
+        /// what a boater pushes with
+        #[arg(long, default_value = "250 N")]
+        push: String,
+    },
+    /// What it takes to wind a paddle up against the head
+    Paddle {
+        /// the board's width
+        #[arg(long)]
+        width: String,
+        /// the board's height
+        #[arg(long)]
+        height: String,
+        /// the difference in head across it
+        #[arg(long)]
+        head: String,
+        /// turns of the spindle to one of the pinion
+        #[arg(long, default_value_t = 3.0)]
+        ratio: f64,
+        /// the pinion's pitch radius
+        #[arg(long, default_value = "40 mm")]
+        pinion: String,
+        /// the windlass's throw
+        #[arg(long, default_value = "250 mm")]
+        handle: String,
+        /// friction between the board and its seat
+        #[arg(long, default_value_t = 0.5)]
+        friction: f64,
+        /// the board and rack's weight in the water
+        #[arg(long, default_value = "400 N")]
+        weight: String,
+    },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
         /// the flight file
@@ -133,6 +182,46 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             lock,
             every,
         } => fill::run(out, &load(&flight)?, lock.as_deref(), every.max(1.0)),
+        Command::Gates {
+            width,
+            high,
+            low,
+            angle,
+            beam,
+            push,
+        } => gates::gates(
+            out,
+            &gates::GateArgs {
+                width,
+                high,
+                low,
+                angle,
+                beam,
+                push,
+            },
+        ),
+        Command::Paddle {
+            width,
+            height,
+            head,
+            ratio,
+            pinion,
+            handle,
+            friction,
+            weight,
+        } => gates::paddle(
+            out,
+            &gates::PaddleArgs {
+                width,
+                height,
+                head,
+                ratio,
+                pinion,
+                handle,
+                friction,
+                weight,
+            },
+        ),
         Command::Ponds {
             length,
             width,

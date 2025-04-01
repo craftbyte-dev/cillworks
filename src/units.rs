@@ -30,6 +30,8 @@ pub enum Kind {
     Duration,
     /// kilograms
     Mass,
+    /// newtons
+    Force,
 }
 
 impl Kind {
@@ -41,6 +43,7 @@ impl Kind {
             Kind::Flow => "flow",
             Kind::Duration => "duration",
             Kind::Mass => "mass",
+            Kind::Force => "force",
         }
     }
 
@@ -82,6 +85,10 @@ impl Kind {
             (Kind::Mass, "t" | "tonne" | "tonnes") => 1000.0,
             (Kind::Mass, "ton" | "tons") => 1_016.046_908_8,
             (Kind::Mass, "lb") => 0.453_592_37,
+            (Kind::Force, "" | "n") => 1.0,
+            (Kind::Force, "kn") => 1000.0,
+            (Kind::Force, "kgf") => GRAVITY,
+            (Kind::Force, "lbf") => 0.453_592_37 * GRAVITY,
             _ => return None,
         };
         Some(f)
@@ -204,6 +211,15 @@ pub fn minutes(v: f64) -> String {
         format!("{s} s")
     } else {
         format!("{} min {:02} s", s / 60, s % 60)
+    }
+}
+
+/// A force in newtons, or in kilonewtons from ten thousand up.
+pub fn force(v: f64) -> String {
+    if v.abs() >= 10_000.0 {
+        format!("{:.1} kN", tidy(v / 1000.0, 1))
+    } else {
+        format!("{:.0} N", tidy(v, 0))
     }
 }
 

@@ -2,7 +2,8 @@
 //! an exit code, so tests drive it as a user would.
 
 use crate::error::Result;
-use clap::{Parser, Subcommand};
+use crate::passage::{Direction, Level};
+use clap::{Parser, Subcommand, ValueEnum};
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -17,6 +18,7 @@ mod fill;
 mod gates;
 mod info;
 mod lockful;
+mod pass;
 mod ponds;
 
 /// The exit codes every command uses.
@@ -133,6 +135,23 @@ enum Command {
         #[arg(long, default_value = "400 N")]
         weight: String,
     },
+    /// One boat worked through the whole flight, and what the pounds did
+    Pass {
+        /// the flight file
+        flight: PathBuf,
+        /// her kind, or her length x beam x draught
+        #[arg(long, default_value = "narrowboat")]
+        boat: String,
+        /// the way she is going
+        #[arg(long, value_enum)]
+        direction: Way,
+        /// how the chambers stand when she comes
+        #[arg(long, value_enum, default_value = "empty")]
+        start: Stand,
+        /// take each staircase as it is found rather than setting it first
+        #[arg(long)]
+        careless: bool,
+    },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
         /// the flight file
@@ -144,6 +163,38 @@ enum Command {
         #[arg(long, default_value_t = 30.0)]
         every: f64,
     },
+}
+
+/// Which way a boat goes, on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Way {
+    Up,
+    Down,
+}
+
+impl From<Way> for Direction {
+    fn from(w: Way) -> Direction {
+        match w {
+            Way::Up => Direction::Up,
+            Way::Down => Direction::Down,
+        }
+    }
+}
+
+/// How chambers stand, on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Stand {
+    Full,
+    Empty,
+}
+
+impl From<Stand> for Level {
+    fn from(s: Stand) -> Level {
+        match s {
+            Stand::Full => Level::Full,
+            Stand::Empty => Level::Empty,
+        }
+    }
 }
 
 /// Runs the command line on its arguments, the program's name first.
@@ -177,6 +228,20 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight } => info::run(out, &load(&flight)?),
+        Command::Pass {
+            flight,
+            boat,
+            direction,
+            start,
+            careless,
+        } => pass::run(
+            out,
+            &load(&flight)?,
+            &boat,
+            direction.into(),
+            start.into(),
+            careless,
+        ),
         Command::Fill {
             flight,
             lock,

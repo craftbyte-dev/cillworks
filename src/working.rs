@@ -40,7 +40,7 @@ pub struct Passage {
     pub turned: usize,
     /// the lowest depth each pound fell to while she was working through
     pub lowest: Vec<f64>,
-    /// the water each pound sent over its bywash afterwards
+    /// the water each pound sent over its bywash
     pub spilt: Vec<f64>,
     /// pounds that fell under her keel or rose over the bank
     pub warnings: Vec<String>,
@@ -313,11 +313,17 @@ impl Works {
         }
     }
 
-    /// Whether a chamber stands against a boat going one way: not level with the side
-    /// she comes from.
+    /// Whether a chamber stands against a boat going one way: nearer the level she does
+    /// not want than the one she does, full going down and empty going up. A pound a few
+    /// centimetres up or down does not make a chamber against her; it only levels off as
+    /// she goes in.
     pub fn against(&self, i: usize, direction: Direction) -> bool {
-        let (from, _) = self.sides(i, direction);
-        (self.level(Body::Chamber(i)) - self.level(from)).abs() > SET
+        let z = self.level(Body::Chamber(i));
+        let (want, other) = match direction {
+            Direction::Down => (self.top(i), self.bases[i]),
+            Direction::Up => (self.bases[i], self.top(i)),
+        };
+        (z - want).abs() > (z - other).abs()
     }
 
     /// The depth of every pound, top first.
@@ -336,7 +342,6 @@ impl Works {
         warnings: &mut Vec<String>,
     ) -> bool {
         let (from, to) = self.sides(i, direction);
-        let lockful = self.flight.steps[i].lock.chamber.lockful();
         let staircases = self.flight.staircases();
         let entering = staircases.iter().find(|g| match direction {
             Direction::Down => g[0] == i,
@@ -345,18 +350,13 @@ impl Works {
         if let (Some(group), true) = (entering, careful) {
             self.set_staircase(group, direction);
         }
-        let mut turned = false;
-        for (k, body) in [from, to].into_iter().enumerate() {
-            let moved = match body {
-                Body::Chamber(j) => {
-                    let before = self.content(Body::Chamber(i));
-                    self.level_pair(i.min(j), warnings);
-                    before - self.content(Body::Chamber(i))
+        let turned = self.against(i, direction);
+        for body in [from, to] {
+            match body {
+                Body::Chamber(j) => self.level_pair(i.min(j), warnings),
+                Body::Reach(_) => {
+                    self.equalise(Body::Chamber(i), body);
                 }
-                Body::Reach(_) => self.equalise(Body::Chamber(i), body),
-            };
-            if k == 0 && moved.abs() > 0.01 * lockful {
-                turned = true;
             }
         }
         for body in [from, to] {
@@ -382,6 +382,7 @@ impl Works {
         let top_before = self.reaches[0];
         let bottom_before = self.reaches[reaches - 1];
         let mut lowest = self.depths();
+        let mut spilt = vec![0.0; reaches];
         let mut turned = 0;
         let mut warnings = Vec::new();
         let order: Vec<usize> = match direction {
@@ -393,8 +394,11 @@ impl Works {
             for (low, now) in lowest.iter_mut().zip(self.depths()) {
                 *low = low.min(now);
             }
+            // the bywashes carry off any surplus while she goes on to the next lock
+            for (s, now) in spilt.iter_mut().zip(self.spill()) {
+                *s += now;
+            }
         }
-        let spilt = self.spill();
         for (r, low) in lowest.iter().enumerate() {
             if *low < boat.draught + KEEL_ROOM {
                 warnings.push(format!(

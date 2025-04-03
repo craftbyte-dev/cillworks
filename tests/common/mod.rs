@@ -41,9 +41,9 @@ pub const FLIGHT: &str = r#"
 name = "Test flight"
 
 [chamber]
-length = "72 ft"
+length = "74 ft"
 width = "7 ft 6 in"
-cill = "4 ft"
+cill = "2 ft 6 in"
 depth = "4 ft 6 in"
 
 [pound]

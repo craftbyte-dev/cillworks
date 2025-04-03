@@ -1,0 +1,93 @@
+mod common;
+
+use cillworks::cli::{FAILED, FINDINGS, OK};
+use common::{file, flight_file, run};
+
+#[test]
+fn a_made_up_summer_day() {
+    let path = flight_file("day.toml");
+    let r = run(&["day", &path, "--boats", "30", "--seed", "4"]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert!(
+        lines[0].starts_with("A day at Test flight: 30 boats, the last clear at "),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[1].starts_with("  waiting "));
+    assert!(lines[4].starts_with("  from the top "), "{}", lines[4]);
+    assert!(lines[4].ends_with("lockfuls a boat"));
+    assert!(
+        r.out.contains("lock                worked  turned"),
+        "{}",
+        r.out
+    );
+    // every boat works every lock unless she shares
+    let worked: Vec<usize> = lines
+        .iter()
+        .filter(|l| l.starts_with("Lock ") || l.starts_with("Staircase "))
+        .map(|l| l.split_whitespace().rev().nth(1).unwrap().parse().unwrap())
+        .collect();
+    assert_eq!(worked.len(), 5);
+    assert!(worked.iter().all(|&w| (15..=30).contains(&w)), "{worked:?}");
+}
+
+#[test]
+fn a_logged_day_from_a_file() {
+    let path = flight_file("day-log.toml");
+    let arrivals = file(
+        "arrivals.csv",
+        "time,name,boat,direction\n08:00,Ada,narrowboat,down\n08:05,Bea,narrowboat,up\n08:20,Cal,short narrowboat,down\n",
+    );
+    let r = run(&[
+        "day",
+        &path,
+        "--arrivals",
+        arrivals.to_str().unwrap(),
+        "--log",
+        "--policy",
+        "ready",
+        "--start",
+        "full",
+    ]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    assert!(r.out.contains("A day at Test flight: 3 boats"));
+    assert!(
+        r.out
+            .contains("boat                 way   came  cleared         waited"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out.contains("Ada                 down  08:00 "),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out.contains("Bea                   up  08:05 "),
+        "{}",
+        r.out
+    );
+}
+
+#[test]
+fn a_widebeam_is_turned_away() {
+    let path = flight_file("day-wide.toml");
+    let arrivals = file(
+        "wide.csv",
+        "time,name,boat,direction\n09:00,Big,widebeam,down\n",
+    );
+    let r = run(&["day", &path, "--arrivals", arrivals.to_str().unwrap()]);
+    assert_eq!(r.code, FINDINGS);
+    assert!(
+        r.out.contains("! turned away: Big is 3.66 m in the beam"),
+        "{}",
+        r.out
+    );
+    let r = run(&["day", &path, "--arrivals", "nowhere.csv"]);
+    assert_eq!(r.code, FAILED);
+    assert!(r.err.contains("nowhere.csv"));
+    let r = run(&["day", &path, "--hold", "a while"]);
+    assert_eq!(r.code, FAILED);
+    assert!(r.err.contains("is not a duration"), "{}", r.err);
+}

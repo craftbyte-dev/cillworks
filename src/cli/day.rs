@@ -1,0 +1,110 @@
+//! `cillworks day`: a day of boats through the flight.
+
+use super::{cell, FINDINGS, OK};
+use crate::error::Result;
+use crate::flight::Flight;
+use crate::passage::Direction;
+use crate::schedule::{self, Arrival, Settings};
+use crate::traffic;
+use crate::units;
+use std::io::Write;
+
+pub(super) fn run(
+    out: &mut dyn Write,
+    flight: &Flight,
+    arrivals: &[Arrival],
+    settings: Settings,
+    log: bool,
+) -> Result<i32> {
+    let day = schedule::run(flight, arrivals, settings)?;
+    let n = day.logs.len();
+    say!(
+        out,
+        "A day at {}: {n} boats, the last clear at {}",
+        flight.name,
+        traffic::time_of_day(day.last())
+    );
+    let longest = day.logs.iter().map(|l| l.waited).fold(0.0, f64::max);
+    say!(
+        out,
+        "  waiting         {} on average, {} at the longest",
+        units::minutes(day.mean_wait()),
+        units::minutes(longest)
+    );
+    let through = if n == 0 {
+        0.0
+    } else {
+        day.logs.iter().map(|l| l.through()).sum::<f64>() / n as f64
+    };
+    say!(
+        out,
+        "  through         {} on average",
+        units::minutes(through)
+    );
+    let shared = day.logs.iter().filter(|l| l.shared > 0).count();
+    say!(out, "  boats sharing   {shared} of {n}");
+    let lockful = flight.steps[0].lock.chamber.lockful();
+    say!(
+        out,
+        "  from the top    {}, {:.2} lockfuls a boat",
+        units::cubic_metres(day.from_top),
+        crate::summit::per_boat(day.from_top, lockful, n)
+    );
+    say!(out, "");
+    say!(out, "{} {:>7} {:>7}", cell("lock", 18), "worked", "turned");
+    for (i, l) in flight.locks().enumerate() {
+        say!(
+            out,
+            "{} {:>7} {:>7}",
+            cell(l.name(), 18),
+            day.lockages[i],
+            day.turned[i]
+        );
+    }
+    say!(out, "");
+    say!(out, "{} {:>8} {:>8}", cell("pound", 18), "lowest", "spilt");
+    for (r, reach) in flight.reaches().iter().enumerate() {
+        say!(
+            out,
+            "{} {:>8} {:>8}",
+            cell(&reach.pound.name, 18),
+            units::metres(day.lowest[r]),
+            units::cubic_metres(day.spilt[r])
+        );
+    }
+    if log {
+        say!(out, "");
+        say!(
+            out,
+            "{} {:>5} {:>6} {:>8} {:>14}",
+            cell("boat", 18),
+            "way",
+            "came",
+            "cleared",
+            "waited"
+        );
+        for l in &day.logs {
+            say!(
+                out,
+                "{} {:>5} {:>6} {:>8} {:>14}",
+                cell(&l.boat, 18),
+                if l.direction == Direction::Up {
+                    "up"
+                } else {
+                    "down"
+                },
+                traffic::time_of_day(l.arrived),
+                traffic::time_of_day(l.finished),
+                units::minutes(l.waited)
+            );
+        }
+    }
+    for w in &day.warnings {
+        say!(out, "! {w}");
+    }
+    Ok(if day.warnings.is_empty() {
+        OK
+    } else {
+        FINDINGS
+    })
+}

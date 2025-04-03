@@ -1,7 +1,7 @@
 //! The cillworks command line. Each command writes to the output it is given and returns
 //! an exit code, so tests drive it as a user would.
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::passage::{Direction, Level};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::io::Write;
@@ -14,6 +14,7 @@ macro_rules! say {
     };
 }
 
+mod day;
 mod fill;
 mod gates;
 mod info;
@@ -152,6 +153,41 @@ enum Command {
         #[arg(long)]
         careless: bool,
     },
+    /// A day of boats through the flight: waits, turns, water and the pounds
+    Day {
+        /// the flight file
+        flight: PathBuf,
+        /// the boats that came, as CSV; a made up summer day when left out
+        #[arg(long)]
+        arrivals: Option<PathBuf>,
+        /// boats in a made up day
+        #[arg(long, default_value_t = 40)]
+        boats: usize,
+        /// of every hundred boats in a made up day, how many go down
+        #[arg(long, default_value_t = 50)]
+        down: u32,
+        /// the seed of a made up day
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// how the keeper picks the next boat
+        #[arg(long, value_enum, default_value = "first")]
+        policy: Pick,
+        /// boats behind the first looked at for a partner; nought for none
+        #[arg(long, default_value_t = 3)]
+        share: usize,
+        /// how long a lone boat waits for a partner, such as 5min
+        #[arg(long, default_value = "0")]
+        hold: String,
+        /// a boat's speed along the pounds, m/s
+        #[arg(long, default_value_t = 0.9)]
+        speed: f64,
+        /// how the chambers stand at dawn
+        #[arg(long, value_enum, default_value = "empty")]
+        start: Stand,
+        /// list every boat's day
+        #[arg(long)]
+        log: bool,
+    },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
         /// the flight file
@@ -197,6 +233,15 @@ impl From<Stand> for Level {
     }
 }
 
+/// How the keeper picks the next boat, on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Pick {
+    /// the boat that has waited longest
+    First,
+    /// a boat the lock is set for, before one it is not
+    Ready,
+}
+
 /// Runs the command line on its arguments, the program's name first.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let cli = match Cli::try_parse_from(args) {
@@ -228,6 +273,40 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight } => info::run(out, &load(&flight)?),
+        Command::Day {
+            flight,
+            arrivals,
+            boats,
+            down,
+            seed,
+            policy,
+            share,
+            hold,
+            speed,
+            start,
+            log,
+        } => {
+            let arrivals = match arrivals {
+                Some(path) => {
+                    let text = std::fs::read_to_string(&path)
+                        .map_err(|e| Error::File(format!("{}: {e}", path.display())))?;
+                    crate::traffic::parse(&text)?
+                }
+                None => crate::traffic::summer_day(boats, down.min(100), seed),
+            };
+            let settings = crate::schedule::Settings {
+                speed,
+                policy: match policy {
+                    Pick::First => crate::schedule::Policy::FirstCome,
+                    Pick::Ready => crate::schedule::Policy::Ready,
+                },
+                share,
+                hold: crate::units::parse(&hold, crate::units::Kind::Duration)?,
+                start: start.into(),
+                ..Default::default()
+            };
+            day::run(out, &load(&flight)?, &arrivals, settings, log)
+        }
         Command::Pass {
             flight,
             boat,

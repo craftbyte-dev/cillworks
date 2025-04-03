@@ -25,16 +25,16 @@ fn info_lays_out_the_flight() {
     let lines: Vec<&str> = r.out.lines().collect();
     assert_eq!(lines[0], "Test flight: 5 locks falling 11.00 m over 0.7 km");
     assert!(lines[2].starts_with("lock "));
-    assert!(r.out.contains("Lock 3               21.95   2.29   2.20   110 m3  Pound 3, 250 m long at 113.40 m (2 side ponds)"), "{}", r.out);
+    assert!(r.out.contains("Lock 3               22.56   2.29   2.20   113 m3  Pound 3, 250 m long at 113.40 m (2 side ponds)"), "{}", r.out);
     assert!(r.out.contains(
-        "Staircase top        21.95   2.29   2.20   110 m3  the next chamber of the staircase"
+        "Staircase top        22.56   2.29   2.20   113 m3  the next chamber of the staircase"
     ));
     assert!(r
         .out
         .contains("Staircase of 2: Staircase top to Staircase bottom"));
     assert!(
         r.out
-            .contains("Lockfuls together 552 m3; the largest 110 m3"),
+            .contains("Lockfuls together 567 m3; the largest 113 m3"),
         "{}",
         r.out
     );

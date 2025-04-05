@@ -30,6 +30,15 @@ fn a_made_up_summer_day() {
         .collect();
     assert_eq!(worked.len(), 5);
     assert!(worked.iter().all(|&w| (15..=30).contains(&w)), "{worked:?}");
+    // the short pound needed water run down to it
+    assert!(r.out.contains("  run down "), "{}", r.out);
+    let left = run(&["day", &path, "--boats", "30", "--seed", "4", "--no-make-up"]);
+    assert!(!left.out.contains("run down"));
+    let short = |out: &str| -> f64 {
+        let line = out.lines().find(|l| l.starts_with("Short pound")).unwrap();
+        line.split_whitespace().nth(2).unwrap().parse().unwrap()
+    };
+    assert!(short(&r.out) > short(&left.out), "{} {}", r.out, left.out);
 }
 
 #[test]

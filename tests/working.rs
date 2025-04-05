@@ -159,3 +159,22 @@ fn a_bank_overtopped_is_reported() {
         p.warnings
     );
 }
+
+#[test]
+fn running_water_down_to_a_short_pound() {
+    let mut f = long_flight();
+    f.steps[0].below = Some(reach("Short", 25.0, 98.0));
+    let mut w = Works::new(&f, Level::Empty).unwrap();
+    w.pass(&boat(), Direction::Up);
+    let low = w.depth(1);
+    assert!(low < 1.0, "{low}");
+    let top = w.content(Body::Reach(0));
+    // within the margin nothing is done
+    assert_eq!(w.make_up(0.5), 0.0);
+    let given = w.make_up(0.1);
+    assert!(given > 0.0);
+    assert!((w.depth(1) - 1.2).abs() < 1e-6);
+    assert!((top - w.content(Body::Reach(0)) - given).abs() < 1e-6);
+    // the long pounds were never short
+    assert!((w.depth(2) - 1.2).abs() < 0.01);
+}

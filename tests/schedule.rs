@@ -171,3 +171,27 @@ fn boats_that_cannot_use_the_flight() {
         .to_string()
         .starts_with("schedule: "));
 }
+
+#[test]
+fn the_keeper_keeps_the_pounds_up() {
+    let mut f = flight();
+    f.steps[0].below = Some(reach("Short", 40.0, 104.0));
+    let mut arrivals = Vec::new();
+    for k in 0..8 {
+        arrivals.push(arrive(&format!("Up {k}"), Direction::Up, k as f64 * 300.0));
+    }
+    let left = Settings {
+        make_up: None,
+        ..Settings::default()
+    };
+    let kept = Settings::default();
+    let a = schedule::run(&f, &arrivals, left).unwrap();
+    let b = schedule::run(&f, &arrivals, kept).unwrap();
+    assert_eq!(a.run_down, 0.0);
+    assert!(b.run_down > 0.0);
+    // left alone the short pound falls to under half its depth; kept, it dips by the
+    // margin and a little more
+    assert!(a.lowest[1] < 0.5, "{:?}", a.lowest);
+    assert!(b.lowest[1] > 0.85, "{:?}", b.lowest);
+    assert!(b.from_top > a.from_top);
+}

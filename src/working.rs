@@ -208,11 +208,11 @@ impl Works {
     }
 
     /// Lets every pound over its weir spill into the pound below, top first, and returns
-    /// what each spilt; the bottom pound keeps its surplus.
+    /// what each spilt; the bottom pound's surplus runs away down the canal below.
     pub fn spill(&mut self) -> Vec<f64> {
         let n = self.reaches.len();
         let mut spilt = vec![0.0; n];
-        for (r, out) in spilt.iter_mut().enumerate().take(n - 1) {
+        for (r, out) in spilt.iter_mut().enumerate() {
             let reach = self.flight.reaches()[r];
             if let Some(w) = reach.pound.weir {
                 let crest = self.floor(Body::Reach(r)) + w.crest;
@@ -220,7 +220,9 @@ impl Works {
                 let surplus = self.reaches[r] - keep;
                 if surplus > 0.0 {
                     self.reaches[r] = keep;
-                    self.reaches[r + 1] += surplus;
+                    if r + 1 < n {
+                        self.reaches[r + 1] += surplus;
+                    }
                     *out = surplus;
                 }
             }
@@ -374,6 +376,26 @@ impl Works {
         turned
     }
 
+    /// Runs water down from the top to every pound fallen more than `margin` below its
+    /// top water level, as a keeper does by drawing the paddles of the locks above it
+    /// together. The pounds it passes through on the way keep their level, so the water
+    /// is taken from the top pound and given straight to the one that is short. Returns
+    /// the water run down.
+    pub fn make_up(&mut self, margin: f64) -> f64 {
+        let mut total = 0.0;
+        for r in 1..self.reaches.len() {
+            let pound = &self.flight.reaches()[r].pound;
+            if self.depth(r) < pound.depth - margin {
+                let full = pound.volume_between(0.0, pound.depth);
+                let need = full - self.reaches[r];
+                self.reaches[0] -= need;
+                self.reaches[r] = full;
+                total += need;
+            }
+        }
+        total
+    }
+
     /// Works a boat through the whole flight one way, setting each staircase first as
     /// its rules ask when `careful`, or taking each as she finds it when not.
     pub fn pass_with(&mut self, boat: &Boat, direction: Direction, careful: bool) -> Passage {
@@ -414,7 +436,7 @@ impl Works {
             boat: boat.name.clone(),
             direction,
             from_top: top_before - self.reaches[0],
-            to_bottom: self.reaches[reaches - 1] - bottom_before,
+            to_bottom: self.reaches[reaches - 1] - bottom_before + spilt[reaches - 1],
             turned,
             lowest,
             spilt,

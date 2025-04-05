@@ -47,6 +47,9 @@ pub struct Settings {
     pub hold: f64,
     /// how the chambers stand at the start
     pub start: Level,
+    /// how far a pound may fall below top water level before the keeper runs water
+    /// down to it from the top; None to leave the pounds to themselves
+    pub make_up: Option<f64>,
 }
 
 impl Default for Settings {
@@ -58,6 +61,7 @@ impl Default for Settings {
             share: 3,
             hold: 0.0,
             start: Level::Empty,
+            make_up: Some(0.15),
         }
     }
 }
@@ -94,6 +98,8 @@ pub struct Day {
     pub to_bottom: f64,
     pub spilt: Vec<f64>,
     pub lowest: Vec<f64>,
+    /// water the keeper ran down from the top to pounds that fell too far
+    pub run_down: f64,
     pub warnings: Vec<String>,
 }
 
@@ -256,6 +262,9 @@ impl Sim<'_> {
         for (low, now) in self.day.lowest.iter_mut().zip(self.works.depths()) {
             *low = low.min(now);
         }
+        if let Some(margin) = self.settings.make_up {
+            self.day.run_down += self.works.make_up(margin);
+        }
         let held = timing::occupied(&stages);
         self.busy[unit] = true;
         self.push(t + held, Event::Free { unit });
@@ -316,6 +325,7 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
             to_bottom: 0.0,
             spilt: vec![0.0; reaches],
             lowest: Vec::new(),
+            run_down: 0.0,
             warnings: Vec::new(),
         },
     };
@@ -373,7 +383,8 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
         }
     }
     sim.day.from_top = top - sim.works.content(crate::working::Body::Reach(0));
-    sim.day.to_bottom = sim.works.content(crate::working::Body::Reach(reaches - 1)) - bottom;
+    sim.day.to_bottom = sim.works.content(crate::working::Body::Reach(reaches - 1)) - bottom
+        + sim.day.spilt[reaches - 1];
     sim.day.logs = sim.logs.into_iter().flatten().collect();
     Ok(sim.day)
 }

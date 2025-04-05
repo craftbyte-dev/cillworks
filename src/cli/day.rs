@@ -50,6 +50,13 @@ pub(super) fn run(
         units::cubic_metres(day.from_top),
         crate::summit::per_boat(day.from_top, lockful, n)
     );
+    if day.run_down > 0.0 {
+        say!(
+            out,
+            "  run down        {} from the top to pounds that fell too low",
+            units::cubic_metres(day.run_down)
+        );
+    }
     say!(out, "");
     say!(out, "{} {:>7} {:>7}", cell("lock", 18), "worked", "turned");
     for (i, l) in flight.locks().enumerate() {

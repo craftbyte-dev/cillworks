@@ -184,6 +184,12 @@ enum Command {
         /// how the chambers stand at dawn
         #[arg(long, value_enum, default_value = "empty")]
         start: Stand,
+        /// how far a pound may fall before water is run down to it, such as 6in
+        #[arg(long, default_value = "0.15 m", conflicts_with = "no_make_up")]
+        make_up: String,
+        /// leave the pounds to fall as they will
+        #[arg(long)]
+        no_make_up: bool,
         /// list every boat's day
         #[arg(long)]
         log: bool,
@@ -284,6 +290,8 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             hold,
             speed,
             start,
+            make_up,
+            no_make_up,
             log,
         } => {
             let arrivals = match arrivals {
@@ -303,6 +311,11 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 share,
                 hold: crate::units::parse(&hold, crate::units::Kind::Duration)?,
                 start: start.into(),
+                make_up: if no_make_up {
+                    None
+                } else {
+                    Some(crate::units::parse(&make_up, crate::units::Kind::Length)?)
+                },
                 ..Default::default()
             };
             day::run(out, &load(&flight)?, &arrivals, settings, log)

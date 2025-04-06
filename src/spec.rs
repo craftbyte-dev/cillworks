@@ -29,8 +29,12 @@ use crate::chamber::{Batter, Chamber};
 use crate::error::{Error, Result};
 use crate::flight::{Flight, Lock, Reach, Step};
 use crate::losses::Leak;
+use crate::losses::{self as loss};
 use crate::pound::{Pound, Weir};
+use crate::reservoir::Reservoir;
+use crate::season::{self, Plan};
 use crate::sidepond;
+use crate::summit::{BackPump, End, Summit};
 use crate::units::{self, Kind};
 use serde::Deserialize;
 
@@ -83,6 +87,73 @@ struct RawFile {
     top: RawPound,
     #[serde(default)]
     lock: Vec<RawLock>,
+    summit: Option<RawSummit>,
+    #[serde(default)]
+    reservoir: Vec<RawReservoir>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawEnd {
+    name: String,
+    lockful: String,
+    rise: String,
+    leak: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPump {
+    flow: String,
+    head: String,
+    efficiency: Option<f64>,
+    hours: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSummit {
+    boats: Option<f64>,
+    shares: Option<Vec<f64>>,
+    per_boat: Option<f64>,
+    lining: Option<String>,
+    streams: Option<String>,
+    draw: Option<String>,
+    #[serde(default)]
+    end: Vec<RawEnd>,
+    #[serde(default)]
+    pump: Vec<RawPump>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawReservoir {
+    name: String,
+    curve: Vec<(String, String)>,
+    draw_off: String,
+    catchment: String,
+    runoff: f64,
+    compensation: Option<String>,
+    feeder: String,
+    feeder_loss: Option<f64>,
+    full: Option<f64>,
+}
+
+/// The water behind a flight: its summit, the plan of a season there, and the
+/// reservoirs that feed it, with the volume each holds at the start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Water {
+    pub summit: Summit,
+    pub plan: Plan,
+    pub reservoirs: Vec<Reservoir>,
+    pub start: Vec<f64>,
+}
+
+/// Everything a flight file says.
+#[derive(Debug, Clone, PartialEq)]
+pub struct File {
+    pub flight: Flight,
+    pub water: Option<Water>,
 }
 
 /// Reads a quantity from the first of the given texts that is present, naming where it
@@ -158,8 +229,114 @@ fn chamber(raw: &RawLock, defaults: &RawChamber) -> Result<Chamber> {
 
 /// Reads a flight from the text of a flight file.
 pub fn parse(text: &str) -> Result<Flight> {
+    read(text).map(|f| f.flight)
+}
+
+/// Reads everything in a flight file: the flight, and its water when it says.
+pub fn read(text: &str) -> Result<File> {
     let raw: RawFile =
         toml::from_str(text).map_err(|e| Error::File(e.to_string().trim_end().to_string()))?;
+    let flight = flight_of(&raw)?;
+    let water = match &raw.summit {
+        Some(s) => Some(water_of(s, &raw.reservoir, &flight)?),
+        None if !raw.reservoir.is_empty() => {
+            return Err(Error::File("reservoirs need a [summit] to feed".into()))
+        }
+        None => None,
+    };
+    Ok(File { flight, water })
+}
+
+fn water_of(raw: &RawSummit, reservoirs: &[RawReservoir], flight: &Flight) -> Result<Water> {
+    let top = &flight.steps[0].lock;
+    let mut ends = vec![End {
+        name: top.name().to_string(),
+        lockful: top.chamber.lockful(),
+        rise: top.chamber.rise,
+        leak: top.leak,
+    }];
+    for e in &raw.end {
+        let n = e.name.as_str();
+        let rise = required(&[&Some(e.rise.clone())], Kind::Length, n, "rise")?;
+        let flow = quantity(&[&e.leak], Kind::Flow, n, "leak")?.unwrap_or(0.0);
+        ends.push(End {
+            name: n.to_string(),
+            lockful: required(&[&Some(e.lockful.clone())], Kind::Volume, n, "lockful")?,
+            rise,
+            leak: Leak { flow, head: rise },
+        });
+    }
+    let lining = match &raw.lining {
+        None => loss::lining("puddled clay").expect("a known lining"),
+        Some(t) => match loss::lining(t) {
+            Some(v) => v,
+            None => required(&[&Some(t.clone())], Kind::Length, "summit", "lining")?,
+        },
+    };
+    let mut pumps = Vec::new();
+    for p in &raw.pump {
+        pumps.push(BackPump {
+            flow: required(&[&Some(p.flow.clone())], Kind::Flow, "pump", "flow")?,
+            head: required(&[&Some(p.head.clone())], Kind::Length, "pump", "head")?,
+            efficiency: p.efficiency.unwrap_or(0.65),
+            hours: p.hours.unwrap_or(12.0),
+        });
+    }
+    let summit = Summit {
+        pound: flight.top.pound.clone(),
+        streams: quantity(&[&raw.streams], Kind::Flow, "summit", "streams")?.unwrap_or(0.0),
+        lining,
+        pumps,
+        ends,
+    };
+    summit.check()?;
+    let n = summit.ends.len();
+    let plan = Plan {
+        boats: raw.boats.unwrap_or(40.0),
+        ends: raw
+            .shares
+            .clone()
+            .unwrap_or_else(|| vec![1.0 / n as f64; n]),
+        per_boat: raw.per_boat.unwrap_or(0.75),
+        restrictions: season::usual_restrictions(),
+        summit_draw: quantity(&[&raw.draw], Kind::Length, "summit", "draw")?.unwrap_or(0.15),
+    };
+    let mut out = Vec::new();
+    let mut start = Vec::new();
+    for r in reservoirs {
+        let n = r.name.as_str();
+        let mut curve = Vec::new();
+        for (level, volume) in &r.curve {
+            curve.push((
+                required(&[&Some(level.clone())], Kind::Length, n, "curve level")?,
+                required(&[&Some(volume.clone())], Kind::Volume, n, "curve volume")?,
+            ));
+        }
+        let res = Reservoir {
+            name: n.to_string(),
+            curve,
+            draw_off: required(&[&Some(r.draw_off.clone())], Kind::Length, n, "draw_off")?,
+            catchment: required(&[&Some(r.catchment.clone())], Kind::Area, n, "catchment")?,
+            runoff: r.runoff,
+            compensation: quantity(&[&r.compensation], Kind::Flow, n, "compensation")?
+                .unwrap_or(0.0),
+            feeder: required(&[&Some(r.feeder.clone())], Kind::Flow, n, "feeder")?,
+            feeder_loss: r.feeder_loss.unwrap_or(0.0),
+        };
+        res.check()?;
+        let full = r.full.unwrap_or(1.0).clamp(0.0, 1.0);
+        start.push(res.dead() + full * (res.capacity() - res.dead()));
+        out.push(res);
+    }
+    Ok(Water {
+        summit,
+        plan,
+        reservoirs: out,
+        start,
+    })
+}
+
+fn flight_of(raw: &RawFile) -> Result<Flight> {
     let top = reach(&raw.top, &raw.pound, "top pound")?;
     let mut steps = Vec::new();
     let mut given = Vec::new();
@@ -209,7 +386,7 @@ pub fn parse(text: &str) -> Result<Flight> {
         }
     }
     let flight = Flight {
-        name: raw.name,
+        name: raw.name.clone(),
         top,
         steps,
     };
@@ -217,11 +394,16 @@ pub fn parse(text: &str) -> Result<Flight> {
     Ok(flight)
 }
 
-/// Reads a flight file from disk.
+/// Reads a flight from a flight file on disk.
 pub fn load(path: &std::path::Path) -> Result<Flight> {
+    load_file(path).map(|f| f.flight)
+}
+
+/// Reads everything in a flight file on disk.
+pub fn load_file(path: &std::path::Path) -> Result<File> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| Error::File(format!("{}: {e}", path.display())))?;
-    parse(&text).map_err(|e| match e {
+    read(&text).map_err(|e| match e {
         Error::File(m) => Error::File(format!("{}: {m}", path.display())),
         other => other,
     })

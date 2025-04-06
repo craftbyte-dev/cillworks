@@ -62,6 +62,7 @@ impl Kind {
             (Kind::Length, "mi" | "mile" | "miles") => 1609.344,
             (Kind::Area, "" | "m2") => 1.0,
             (Kind::Area, "ha") => 10_000.0,
+            (Kind::Area, "km2") => 1.0e6,
             (Kind::Area, "ft2") => 0.3048 * 0.3048,
             (Kind::Area, "acre" | "acres") => 4_046.856_422_4,
             (Kind::Volume, "" | "m3") => 1.0,

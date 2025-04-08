@@ -21,6 +21,7 @@ mod info;
 mod lockful;
 mod pass;
 mod ponds;
+mod water;
 
 /// The exit codes every command uses.
 pub const OK: i32 = 0;
@@ -194,6 +195,27 @@ enum Command {
         #[arg(long)]
         log: bool,
     },
+    /// A day's water at the summit: what goes out, what comes in, what the feeders find
+    Summit {
+        /// the flight file, with its [summit]
+        flight: PathBuf,
+        /// boats crossing the summit; the file's usual when left out
+        #[arg(long)]
+        boats: Option<f64>,
+        /// evaporation off the summit, in mm
+        #[arg(long, default_value_t = 3.0)]
+        evaporation: f64,
+    },
+    /// A season of weather at the summit, and the restrictions it brings
+    Season {
+        /// the flight file, with its [summit] and reservoirs
+        flight: PathBuf,
+        /// the weather file, CSV of day, rain, evaporation and boats
+        weather: PathBuf,
+        /// list every day
+        #[arg(long)]
+        daily: bool,
+    },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
         /// the flight file
@@ -279,6 +301,20 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight } => info::run(out, &load(&flight)?),
+        Command::Summit {
+            flight,
+            boats,
+            evaporation,
+        } => water::summit(out, &crate::spec::load_file(&flight)?, boats, evaporation),
+        Command::Season {
+            flight,
+            weather,
+            daily,
+        } => {
+            let text = std::fs::read_to_string(&weather)
+                .map_err(|e| Error::File(format!("{}: {e}", weather.display())))?;
+            water::run_season(out, &crate::spec::load_file(&flight)?, &text, daily)
+        }
         Command::Day {
             flight,
             arrivals,

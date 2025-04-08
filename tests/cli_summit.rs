@@ -1,0 +1,107 @@
+mod common;
+
+use cillworks::cli::{FAILED, FINDINGS, OK};
+use common::{file, flight_file, run, water_file};
+
+#[test]
+fn a_day_at_the_summit() {
+    let path = water_file("summit.toml");
+    let r = run(&["summit", &path]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    assert!(
+        r.out.starts_with(
+            "A day at the summit of Test flight with 50 boats taking 0.60 lockfuls each"
+        ),
+        "{}",
+        r.out
+    );
+    // 25 boats at each end, 0.6 of a 113 m3 lockful at the near end
+    assert!(
+        r.out
+            .contains("  boats at Lock 1                    1702 m3"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out
+            .contains("  boats at Far top lock              1650 m3"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out
+            .contains("  streams                             259 m3"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out
+            .contains("  leaking past the top locks          864 m3"),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("The feeders must find "));
+    // a summit far busier than the feeder can carry
+    let r = run(&["summit", &path, "--boats", "400"]);
+    assert_eq!(r.code, FINDINGS);
+    assert!(
+        r.out
+            .contains("! the feeders can bring only 11664 m3 a day"),
+        "{}",
+        r.out
+    );
+}
+
+#[test]
+fn a_flight_with_no_summit_says_so() {
+    let path = flight_file("no-summit.toml");
+    let r = run(&["summit", &path]);
+    assert_eq!(r.code, FAILED);
+    assert!(
+        r.err.contains("Test flight has no [summit] in its file"),
+        "{}",
+        r.err
+    );
+}
+
+#[test]
+fn a_dry_season() {
+    let path = water_file("season.toml");
+    let mut weather = String::from("day,rain,evaporation,boats\n");
+    for d in 1..=90 {
+        weather.push_str(&format!("d{d:02},0,4,70\n"));
+    }
+    let w = file("dry.csv", &weather);
+    let r = run(&["season", &path, w.to_str().unwrap()]);
+    assert!(
+        r.out
+            .starts_with("A season of 90 days at the summit of Test flight"),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("  stored at the start 100%"));
+    assert!(r.out.contains("  restricted hours: "), "{}", r.out);
+    assert_eq!(r.code, FINDINGS, "{}", r.out);
+    assert!(r.out.contains("closed"));
+    let daily = run(&["season", &path, w.to_str().unwrap(), "--daily"]);
+    let days = daily
+        .out
+        .lines()
+        .filter(|l| l.starts_with('d') && l.as_bytes()[1].is_ascii_digit());
+    assert_eq!(days.count(), 90);
+}
+
+#[test]
+fn a_wet_season() {
+    let path = water_file("season-wet.toml");
+    let mut weather = String::from("day,rain,evaporation\n");
+    for d in 1..=30 {
+        weather.push_str(&format!("d{d:02},{},2\n", if d % 2 == 0 { 15 } else { 0 }));
+    }
+    let w = file("wet.csv", &weather);
+    let r = run(&["season", &path, w.to_str().unwrap()]);
+    assert_eq!(r.code, OK, "{}", r.out);
+    assert!(r.out.contains("  no restrictions"));
+    let r = run(&["season", &path, "missing.csv"]);
+    assert_eq!(r.code, FAILED);
+}

@@ -1,0 +1,81 @@
+//! `cillworks leaks`: the leak past each lock, from a night's level log.
+
+use super::{cell, FINDINGS, OK};
+use crate::error::Result;
+use crate::flight::Flight;
+use crate::gauges;
+use crate::losses;
+use crate::units::{self, Kind};
+
+fn lps(v: f64) -> String {
+    let v = if (v * 10_000.0).round() == 0.0 {
+        0.0
+    } else {
+        v
+    };
+    format!("{:.1} l/s", v * 1000.0)
+}
+use std::io::Write;
+
+pub(super) fn run(
+    out: &mut dyn Write,
+    flight: &Flight,
+    log: &str,
+    lining: &str,
+    limit: &str,
+) -> Result<i32> {
+    let readings = gauges::parse(log)?;
+    let lining = match losses::lining(lining) {
+        Some(v) => v,
+        None => units::parse(lining, Kind::Length)?,
+    };
+    let limit = units::parse(limit, Kind::Flow)?;
+    let estimates = gauges::leaks(flight, &readings, lining)?;
+    say!(
+        out,
+        "Leaks in {} from {} readings, seepage taken at {:.0} mm a day",
+        flight.name,
+        readings.len(),
+        lining * 1000.0
+    );
+    say!(
+        out,
+        "Pounds with no readings are taken to have held their level."
+    );
+    say!(out, "");
+    say!(
+        out,
+        "{} {:>10} {:>9} {:>9}",
+        cell("lock", 30),
+        "fall above",
+        "leak",
+        "readings"
+    );
+    for e in &estimates {
+        say!(
+            out,
+            "{} {:>5.1} mm/h {:>9} {:>9}",
+            cell(&e.locks, 30),
+            e.fall * 3_600_000.0,
+            lps(e.leak),
+            e.readings
+        );
+    }
+    let worst = gauges::worst(&estimates, limit);
+    if worst.is_empty() {
+        say!(out, "");
+        say!(out, "No gates leak more than {}", lps(limit));
+        return Ok(OK);
+    }
+    say!(out, "");
+    for e in worst {
+        say!(
+            out,
+            "! {} let by {}, more than {}",
+            e.locks,
+            lps(e.leak),
+            lps(limit)
+        );
+    }
+    Ok(FINDINGS)
+}

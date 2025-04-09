@@ -18,6 +18,7 @@ mod day;
 mod fill;
 mod gates;
 mod info;
+mod leaks;
 mod lockful;
 mod pass;
 mod ponds;
@@ -216,6 +217,19 @@ enum Command {
         #[arg(long)]
         daily: bool,
     },
+    /// The leak past each lock, from how the pounds fell in a night's level log
+    Leaks {
+        /// the flight file
+        flight: PathBuf,
+        /// the level log, CSV of time, pound and level
+        log: PathBuf,
+        /// the pounds' lining by name, or its seepage a day such as 5mm
+        #[arg(long, default_value = "puddled clay")]
+        lining: String,
+        /// a leak worth mending, such as 3l/s
+        #[arg(long, default_value = "3 l/s")]
+        limit: String,
+    },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
         /// the flight file
@@ -301,6 +315,16 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight } => info::run(out, &load(&flight)?),
+        Command::Leaks {
+            flight,
+            log,
+            lining,
+            limit,
+        } => {
+            let text = std::fs::read_to_string(&log)
+                .map_err(|e| Error::File(format!("{}: {e}", log.display())))?;
+            leaks::run(out, &load(&flight)?, &text, &lining, &limit)
+        }
         Command::Summit {
             flight,
             boats,

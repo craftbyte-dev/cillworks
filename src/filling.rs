@@ -212,3 +212,25 @@ fn work(
         warnings,
     })
 }
+
+/// The share of a boat's weight her ropes should be asked to hold while a chamber fills,
+/// a guide long used for barges in rising chambers.
+pub const HAWSER_LIMIT: f64 = 1.0 / 600.0;
+
+/// The greatest pull on a boat's ropes during a fill, N.
+///
+/// As the inflow quickens, the water in the chamber is pushed along it and a boat lying in
+/// it is pushed with it: the pull is her mass times the rate the flow grows, over the
+/// chamber's wetted section, `m (dQ/dt) / (B h)`. It is greatest early, when the paddles
+/// are still being wound and the water is shallow.
+pub fn hawser(chamber: &Chamber, run: &Run, mass: f64) -> f64 {
+    run.samples
+        .windows(2)
+        .filter(|w| w[1].t > w[0].t)
+        .map(|w| {
+            let dq = (w[1].flow - w[0].flow) / (w[1].t - w[0].t);
+            let depth = chamber.depth + w[0].level;
+            mass * dq.abs() / (chamber.width_at(w[0].level) * depth)
+        })
+        .fold(0.0, f64::max)
+}

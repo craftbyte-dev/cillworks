@@ -1,11 +1,12 @@
 //! `cillworks fill`: how long each chamber takes to fill and empty.
 
-use super::{cell, OK};
+use super::{cell, FINDINGS, OK};
+use crate::boat::Boat;
 use crate::error::{Error, Result};
-use crate::filling;
+use crate::filling::{self, HAWSER_LIMIT};
 use crate::flight::Flight;
 use crate::timing::Times;
-use crate::units;
+use crate::units::{self, GRAVITY};
 use std::io::Write;
 
 pub(super) fn run(
@@ -13,8 +14,10 @@ pub(super) fn run(
     flight: &Flight,
     lock: Option<&str>,
     every: f64,
+    boat: Option<&Boat>,
 ) -> Result<i32> {
     let times = Times::default();
+    let mut heavy = 0;
     match lock {
         None => {
             say!(
@@ -41,6 +44,30 @@ pub(super) fn run(
                 for w in &f.warnings {
                     say!(out, "  {}: {w}", l.name());
                 }
+                if let Some(b) = boat {
+                    let pull = filling::hawser(&l.chamber, &f, b.mass());
+                    let share = pull / (b.mass() * GRAVITY);
+                    if share > HAWSER_LIMIT {
+                        heavy += 1;
+                        say!(
+                            out,
+                            "  ! {} pulls {} on {}'s ropes, 1/{:.0} of her weight",
+                            l.name(),
+                            units::force(pull),
+                            b.name,
+                            1.0 / share
+                        );
+                    }
+                }
+            }
+            if let Some(b) = boat {
+                say!(
+                    out,
+                    "{} weighs {}; ropes are asked to hold no more than 1/{:.0} of it",
+                    b.name,
+                    units::tonnes(b.mass()),
+                    1.0 / HAWSER_LIMIT
+                );
             }
         }
         Some(name) => {
@@ -79,5 +106,5 @@ pub(super) fn run(
             }
         }
     }
-    Ok(OK)
+    Ok(if heavy > 0 { FINDINGS } else { OK })
 }

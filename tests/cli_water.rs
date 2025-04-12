@@ -91,3 +91,21 @@ fn following_one_lock_fill() {
     assert_eq!(r.code, FAILED);
     assert!(r.err.contains("no lock called \"Lock 9\""), "{}", r.err);
 }
+
+#[test]
+fn the_pull_on_the_ropes_of_a_laden_boat() {
+    let path = flight_file("fill-ropes.toml");
+    let r = run(&["fill", &path, "--boat", "narrowboat"]);
+    assert!(
+        r.out
+            .contains("narrowboat weighs 21.8 t; ropes are asked to hold no more than 1/600 of it"),
+        "{}",
+        r.out
+    );
+    // the default paddles, wound in twenty seconds, pull some 255 N, about 1/840 of her
+    // weight, inside the guide
+    assert_eq!(r.code, cillworks::cli::OK, "{}", r.out);
+    assert!(!r.out.contains(" ! "), "{}", r.out);
+    let r = run(&["fill", &path, "--boat", "canoe"]);
+    assert!(r.out.contains("canoe weighs 0.2 t"), "{}", r.out);
+}

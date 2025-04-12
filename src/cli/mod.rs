@@ -240,6 +240,9 @@ enum Command {
         /// how often to print the level, in seconds
         #[arg(long, default_value_t = 30.0)]
         every: f64,
+        /// a boat to check the pull on her ropes for: a kind, or length x beam x draught
+        #[arg(long)]
+        boat: Option<String>,
     },
 }
 
@@ -398,7 +401,20 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             flight,
             lock,
             every,
-        } => fill::run(out, &load(&flight)?, lock.as_deref(), every.max(1.0)),
+            boat,
+        } => {
+            let boat = match boat {
+                Some(b) => Some(crate::traffic::boat(&b, &b)?),
+                None => None,
+            };
+            fill::run(
+                out,
+                &load(&flight)?,
+                lock.as_deref(),
+                every.max(1.0),
+                boat.as_ref(),
+            )
+        }
         Command::Gates {
             width,
             high,

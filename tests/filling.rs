@@ -94,3 +94,23 @@ fn what_cannot_be_worked() {
     assert_eq!(p.opening(5.0), 0.05);
     assert_eq!(p.opening(30.0), 0.1);
 }
+
+#[test]
+fn the_pull_on_a_boats_ropes() {
+    let c = narrow();
+    let mass = 20_000.0;
+    let slow = filling::fill(&c, &[Paddle::ground("p", 0.15, 0.65, 90.0)], 0.02, 0.1).unwrap();
+    let quick = filling::fill(&c, &[Paddle::ground("p", 0.15, 0.65, 10.0)], 0.02, 0.1).unwrap();
+    let f_slow = filling::hawser(&c, &slow, mass);
+    let f_quick = filling::hawser(&c, &quick, mass);
+    // winding faster makes the flow grow faster and pulls harder
+    assert!(f_quick > 4.0 * f_slow, "{f_quick} {f_slow}");
+    // wound over a minute and a half it stays inside the guide
+    let weight = mass * cillworks::units::GRAVITY;
+    assert!(f_slow < weight * filling::HAWSER_LIMIT, "{f_slow}");
+    // dQ/dt while winding is cd a sqrt(2gH) / winding: 0.65 * 0.15 * 6.86 / 10 s
+    let want = mass * 0.65 * 0.15 * (2.0 * 9.806_65_f64 * 2.4).sqrt() / 10.0 / (2.3 * 1.2);
+    assert!((f_quick - want).abs() < 0.05 * want, "{f_quick} {want}");
+    // a heavier boat is pulled in proportion
+    assert!((filling::hawser(&c, &quick, 2.0 * mass) - 2.0 * f_quick).abs() < 1e-6);
+}

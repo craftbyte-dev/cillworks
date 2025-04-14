@@ -138,3 +138,39 @@ fn loading_from_disk() {
     let err = spec::load(&path).unwrap_err().to_string();
     assert!(err.contains("wharf.toml: Summit: length"), "{err}");
 }
+
+#[test]
+fn paddles_as_the_file_says() {
+    let f = spec::parse(WHARF).unwrap();
+    // a lock that says nothing has a ground pair at each end
+    let l1 = &f.steps[0].lock;
+    assert_eq!(l1.top_paddles.len(), 2);
+    assert_eq!(l1.top_paddles[0].name, "top ground paddle 1");
+    assert_eq!(l1.bottom_paddles[1].name, "bottom ground paddle 2");
+    let text = WHARF.replace(
+        "[pound]",
+        "paddle_area = \"0.1 m2\"\nwinding = \"30 s\"\ngate_paddles = 2\ngate_paddle_outlet = \"1.1 m\"\ngate_paddle_delay = \"2 min\"\n\n[pound]",
+    );
+    let f = spec::parse(&text).unwrap();
+    let top = &f.steps[1].lock.top_paddles;
+    assert_eq!(top.len(), 4);
+    assert_eq!(top[0].area, 0.1);
+    assert_eq!(top[0].winding, 30.0);
+    assert_eq!(top[2].name, "gate paddle 1");
+    assert!((top[3].outlet - 1.1).abs() < 1e-12);
+    assert_eq!(top[3].opens_at, 120.0);
+    assert_eq!(f.steps[1].lock.bottom_paddles.len(), 2);
+    // a single paddle at each end gets the opening of the pair
+    let text = WHARF.replace("[pound]", "paddles = 1\n\n[pound]");
+    let f = spec::parse(&text).unwrap();
+    let one = &f.steps[0].lock.top_paddles;
+    assert_eq!(one.len(), 1);
+    let pair = &spec::parse(WHARF).unwrap().steps[0].lock.top_paddles;
+    assert!((one[0].area - 2.0 * pair[0].area).abs() < 1e-12);
+    let err = spec::parse(&WHARF.replace("[pound]", "winding = \"soon\"\n\n[pound]")).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("winding: \"soon\" is not a duration"),
+        "{err}"
+    );
+}

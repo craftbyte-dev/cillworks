@@ -109,3 +109,13 @@ fn the_pull_on_the_ropes_of_a_laden_boat() {
     let r = run(&["fill", &path, "--boat", "canoe"]);
     assert!(r.out.contains("canoe weighs 0.2 t"), "{}", r.out);
 }
+
+#[test]
+fn paddles_dropped_open_pull_too_hard() {
+    let text = common::FLIGHT.replace("[pound]", "winding = \"2 s\"\n\n[pound]");
+    let path = common::file("fill-quick.toml", &text);
+    let r = run(&["fill", path.to_str().unwrap(), "--boat", "narrowboat"]);
+    assert_eq!(r.code, cillworks::cli::FINDINGS, "{}", r.out);
+    assert!(r.out.contains("  ! Lock 1 pulls "), "{}", r.out);
+    assert!(r.out.contains("on narrowboat's ropes, 1/"));
+}

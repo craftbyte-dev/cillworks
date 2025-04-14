@@ -27,6 +27,7 @@
 
 use crate::chamber::{Batter, Chamber};
 use crate::error::{Error, Result};
+use crate::filling::Paddle;
 use crate::flight::{Flight, Lock, Reach, Step};
 use crate::losses::Leak;
 use crate::losses::{self as loss};
@@ -47,6 +48,13 @@ struct RawChamber {
     depth: Option<String>,
     batter_from: Option<String>,
     batter: Option<f64>,
+    paddles: Option<usize>,
+    paddle_area: Option<String>,
+    paddle_cd: Option<f64>,
+    winding: Option<String>,
+    gate_paddles: Option<usize>,
+    gate_paddle_outlet: Option<String>,
+    gate_paddle_delay: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -227,6 +235,69 @@ fn chamber(raw: &RawLock, defaults: &RawChamber) -> Result<Chamber> {
     Ok(ch)
 }
 
+/// Sets a lock's paddles from what its file says: so many ground paddles at each end,
+/// each of an area and coefficient and wound in a time, and gate paddles at the top
+/// letting in at a height and drawn after a delay. What is not said keeps the lock's own.
+fn paddles(lock: &mut Lock, c: &RawChamber, d: &RawChamber) -> Result<()> {
+    let n = lock.name().to_string();
+    let n = n.as_str();
+    let mut ground = lock.top_paddles[0].clone();
+    let count = c.paddles.or(d.paddles).unwrap_or(2);
+    if let Some(a) = quantity(
+        &[&c.paddle_area, &d.paddle_area],
+        Kind::Area,
+        n,
+        "paddle_area",
+    )? {
+        ground.area = a;
+    } else if count != 2 {
+        // the lock's own paddles share the same total opening among however many there are
+        ground.area *= 2.0 / count.max(1) as f64;
+    }
+    if let Some(cd) = c.paddle_cd.or(d.paddle_cd) {
+        ground.cd = cd;
+    }
+    if let Some(w) = quantity(&[&c.winding, &d.winding], Kind::Duration, n, "winding")? {
+        ground.winding = w;
+    }
+    let set = |end: &str| -> Vec<Paddle> {
+        (1..=count)
+            .map(|k| Paddle {
+                name: format!("{end} ground paddle {k}"),
+                ..ground.clone()
+            })
+            .collect()
+    };
+    lock.top_paddles = set("top");
+    lock.bottom_paddles = set("bottom");
+    let gates = c.gate_paddles.or(d.gate_paddles).unwrap_or(0);
+    if gates > 0 {
+        let outlet = quantity(
+            &[&c.gate_paddle_outlet, &d.gate_paddle_outlet],
+            Kind::Length,
+            n,
+            "gate_paddle_outlet",
+        )?
+        .unwrap_or(0.0);
+        let delay = quantity(
+            &[&c.gate_paddle_delay, &d.gate_paddle_delay],
+            Kind::Duration,
+            n,
+            "gate_paddle_delay",
+        )?
+        .unwrap_or(0.0);
+        for k in 1..=gates {
+            lock.top_paddles.push(Paddle {
+                name: format!("gate paddle {k}"),
+                opens_at: delay,
+                outlet,
+                ..ground.clone()
+            });
+        }
+    }
+    Ok(())
+}
+
 /// Reads a flight from the text of a flight file.
 pub fn parse(text: &str) -> Result<Flight> {
     read(text).map(|f| f.flight)
@@ -342,6 +413,7 @@ fn flight_of(raw: &RawFile) -> Result<Flight> {
     let mut given = Vec::new();
     for l in &raw.lock {
         let mut lock = Lock::new(chamber(l, &raw.chamber)?);
+        paddles(&mut lock, &l.chamber, &raw.chamber)?;
         given.push(quantity(&[&l.rise], Kind::Length, &l.name, "rise")?);
         if let Some(flow) = quantity(&[&l.leak], Kind::Flow, &l.name, "leak")? {
             let head = quantity(&[&l.leak_head], Kind::Length, &l.name, "leak_head")?;

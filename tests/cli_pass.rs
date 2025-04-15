@@ -21,7 +21,8 @@ fn down_the_test_flight() {
         lines[2]
     );
     assert!(lines[6].starts_with("Summit "));
-    assert_eq!(lines.len(), 6 + 5);
+    // the pounds, then lock 3's side ponds
+    assert_eq!(lines.len(), 6 + 5 + 2);
     assert!(r.out.contains("Short pound "));
 }
 
@@ -81,4 +82,42 @@ fn a_laden_boat_finds_the_short_pound_too_shallow() {
     assert!(r.out.contains("! Short pound fell to "), "{}", r.out);
     let r = run(&["pass", &path, "--direction", "sideways"]);
     assert_eq!(r.code, USAGE);
+}
+
+#[test]
+fn the_side_ponds_after_a_boat_down() {
+    let path = flight_file("pass-ponds.toml");
+    let r = run(&["pass", &path, "--direction", "down", "--start", "full"]);
+    assert_eq!(r.code, OK, "{}", r.out);
+    // lock 3's two ponds took the top slices of its lockful as she went down: the top
+    // pond floored at two quarters of the 2.2 m rise, the lower at one
+    let line = r
+        .out
+        .lines()
+        .find(|l| l.starts_with("Lock 3 side ponds"))
+        .unwrap();
+    assert_eq!(
+        line,
+        "Lock 3 side ponds stand at 1.65 m and 1.10 m above its lower water"
+    );
+    // and the water to the bottom is a lockful less what the ponds kept
+    let to_bottom: f64 = r
+        .out
+        .lines()
+        .find(|l| l.starts_with("  to the bottom pound"))
+        .unwrap()
+        .split_whitespace()
+        .nth(4)
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(to_bottom < 5.0 * 113.0, "{to_bottom}");
+}
+
+#[test]
+fn a_flight_with_no_ponds_lists_none() {
+    let text = common::FLIGHT.replace("ponds = 2\n", "");
+    let path = common::file("pass-no-ponds.toml", &text);
+    let r = run(&["pass", path.to_str().unwrap(), "--direction", "down"]);
+    assert!(!r.out.contains("side ponds"), "{}", r.out);
 }

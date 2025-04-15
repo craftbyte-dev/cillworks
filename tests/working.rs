@@ -178,3 +178,29 @@ fn running_water_down_to_a_short_pound() {
     // the long pounds were never short
     assert!((w.depth(2) - 1.2).abs() < 0.01);
 }
+
+#[test]
+fn side_ponds_save_water_in_a_flight() {
+    let mut f = long_flight();
+    let ponds = cillworks::sidepond::ideal(&f.steps[0].lock.chamber, 2);
+    let plain = f.clone();
+    f.steps[0].lock.ponds = ponds;
+    let drawn = |flight: &cillworks::flight::Flight| {
+        let mut w = Works::new(flight, Level::Empty).unwrap();
+        // settle the ponds, then count what ten boats all going up draw from the top
+        for _ in 0..4 {
+            w.pass(&boat(), Direction::Up);
+        }
+        (0..10)
+            .map(|_| w.pass(&boat(), Direction::Up).from_top)
+            .sum::<f64>()
+    };
+    let with = drawn(&f);
+    let without = drawn(&plain);
+    // two ponds save half of each fill
+    let ratio = with / without;
+    assert!((ratio - 0.5).abs() < 0.03, "{with} {without} {ratio}");
+    let w = Works::new(&f, Level::Empty).unwrap();
+    assert_eq!(w.pond_levels(0).len(), 2);
+    assert!(w.pond_levels(1).is_empty());
+}

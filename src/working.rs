@@ -12,6 +12,7 @@ use crate::boat::{Boat, KEEL_ROOM};
 use crate::error::Result;
 use crate::flight::Flight;
 use crate::passage::{Direction, Level};
+use crate::sidepond;
 
 /// How near its level a chamber must be to count as set, m.
 const SET: f64 = 0.005;
@@ -54,6 +55,8 @@ pub struct Works {
     chambers: Vec<f64>,
     /// the lower water level of each chamber, above the datum
     bases: Vec<f64>,
+    /// the level of each side pond of each lock, measured as its chamber is
+    ponds: Vec<Vec<f64>>,
 }
 
 impl Works {
@@ -81,6 +84,10 @@ impl Works {
             reaches,
             chambers: vec![0.0; flight.steps.len()],
             bases,
+            ponds: flight
+                .locks()
+                .map(|l| l.ponds.iter().map(|p| p.floor).collect())
+                .collect(),
         };
         for i in 0..w.chambers.len() {
             let level = match start {
@@ -353,10 +360,16 @@ impl Works {
             self.set_staircase(group, direction);
         }
         let turned = self.against(i, direction);
-        for body in [from, to] {
+        for (k, body) in [from, to].into_iter().enumerate() {
             match body {
                 Body::Chamber(j) => self.level_pair(i.min(j), warnings),
                 Body::Reach(_) => {
+                    // the ponds take part in a real filling or emptying, not in the
+                    // last few centimetres of levelling with the side she comes from
+                    if careful && (k == 1 || turned) {
+                        let emptying = self.level(Body::Chamber(i)) > self.level(body);
+                        self.use_ponds(i, emptying);
+                    }
                     self.equalise(Body::Chamber(i), body);
                 }
             }
@@ -374,6 +387,33 @@ impl Works {
             }
         }
         turned
+    }
+
+    /// The levels of a lock's side ponds, measured as its chamber is.
+    pub fn pond_levels(&self, i: usize) -> &[f64] {
+        &self.ponds[i]
+    }
+
+    /// Lets a chamber into its side ponds in turn before it is emptied, the top pond
+    /// first, or out of them before it is filled, the lowest first.
+    fn use_ponds(&mut self, i: usize, emptying: bool) {
+        let ponds = self.flight.steps[i].lock.ponds.clone();
+        if ponds.is_empty() {
+            return;
+        }
+        let chamber = self.flight.steps[i].lock.chamber.clone();
+        let base = self.bases[i];
+        let order: Vec<usize> = if emptying {
+            (0..ponds.len()).collect()
+        } else {
+            (0..ponds.len()).rev().collect()
+        };
+        for k in order {
+            let z = self.level(Body::Chamber(i)) - base;
+            let (nz, ny) = sidepond::meet(&chamber, z, &ponds[k], self.ponds[i][k]);
+            self.ponds[i][k] = ny;
+            self.chambers[i] = self.volume(Body::Chamber(i), base + nz);
+        }
     }
 
     /// Runs water down from the top to every pound fallen more than `margin` below its

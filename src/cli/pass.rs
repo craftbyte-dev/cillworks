@@ -70,6 +70,24 @@ pub(super) fn run(
             units::cubic_metres(p.spilt[r])
         );
     }
+    let mut first = true;
+    for (i, lock) in flight.locks().enumerate() {
+        let levels = works.pond_levels(i);
+        if levels.is_empty() {
+            continue;
+        }
+        if first {
+            say!(out, "");
+            first = false;
+        }
+        let shown: Vec<String> = levels.iter().map(|y| format!("{y:.2} m")).collect();
+        say!(
+            out,
+            "{} side ponds stand at {} above its lower water",
+            lock.name(),
+            shown.join(" and ")
+        );
+    }
     for w in &p.warnings {
         say!(out, "! {w}");
     }

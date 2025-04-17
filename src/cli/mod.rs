@@ -50,6 +50,9 @@ enum Command {
     Info {
         /// the flight file
         flight: PathBuf,
+        /// write the flight as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// The water one chamber takes, and what a boat draws through it each way
     Lockful {
@@ -154,6 +157,9 @@ enum Command {
         /// take each staircase as it is found rather than setting it first
         #[arg(long)]
         careless: bool,
+        /// write what she did as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// A day of boats through the flight: waits, turns, water and the pounds
     Day {
@@ -193,8 +199,11 @@ enum Command {
         #[arg(long)]
         no_make_up: bool,
         /// list every boat's day
-        #[arg(long)]
+        #[arg(long, conflicts_with = "json")]
         log: bool,
+        /// write the day as JSON, every boat included
+        #[arg(long)]
+        json: bool,
     },
     /// A day's water at the summit: what goes out, what comes in, what the feeders find
     Summit {
@@ -317,7 +326,7 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
-        Command::Info { flight } => info::run(out, &load(&flight)?),
+        Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
         Command::Leaks {
             flight,
             log,
@@ -356,6 +365,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             make_up,
             no_make_up,
             log,
+            json,
         } => {
             let arrivals = match arrivals {
                 Some(path) => {
@@ -381,7 +391,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 },
                 ..Default::default()
             };
-            day::run(out, &load(&flight)?, &arrivals, settings, log)
+            day::run(out, &load(&flight)?, &arrivals, settings, log, json)
         }
         Command::Pass {
             flight,
@@ -389,6 +399,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             direction,
             start,
             careless,
+            json,
         } => pass::run(
             out,
             &load(&flight)?,
@@ -396,6 +407,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             direction.into(),
             start.into(),
             careless,
+            json,
         ),
         Command::Fill {
             flight,
@@ -490,6 +502,11 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             },
         ),
     }
+}
+
+/// Writes text as it is, a broken pipe an error like any other.
+pub(crate) fn emit(out: &mut dyn Write, text: &str) -> Result<()> {
+    write!(out, "{text}").map_err(|e| Error::Io(e.to_string()))
 }
 
 /// Pads or cuts text to a width, for the columns of a table.

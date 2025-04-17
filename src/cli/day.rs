@@ -15,8 +15,20 @@ pub(super) fn run(
     arrivals: &[Arrival],
     settings: Settings,
     log: bool,
+    json: bool,
 ) -> Result<i32> {
     let day = schedule::run(flight, arrivals, settings)?;
+    if json {
+        super::emit(
+            out,
+            &crate::report::json(&crate::report::DayRecord::of(flight, &day)),
+        )?;
+        return Ok(if day.warnings.is_empty() {
+            OK
+        } else {
+            FINDINGS
+        });
+    }
     let n = day.logs.len();
     say!(
         out,

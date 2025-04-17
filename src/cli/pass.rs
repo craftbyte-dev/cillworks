@@ -16,11 +16,19 @@ pub(super) fn run(
     direction: Direction,
     start: Level,
     careless: bool,
+    json: bool,
 ) -> Result<i32> {
     let boat = traffic::boat(boat, boat)?;
     let mut works = Works::new(flight, start)?;
     let before = works.depths();
     let p = works.pass_with(&boat, direction, !careless);
+    if json {
+        super::emit(
+            out,
+            &crate::report::json(&crate::report::PassRecord::of(flight, &p)),
+        )?;
+        return Ok(if p.warnings.is_empty() { OK } else { FINDINGS });
+    }
     say!(
         out,
         "A {} going {} {} with the chambers {}",

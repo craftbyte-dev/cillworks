@@ -20,6 +20,7 @@ pub mod packing;
 pub mod paddlegear;
 pub mod passage;
 pub mod pound;
+pub mod report;
 pub mod reservoir;
 pub mod schedule;
 pub mod season;

@@ -6,7 +6,14 @@ use crate::flight::Flight;
 use crate::units;
 use std::io::Write;
 
-pub(super) fn run(out: &mut dyn Write, flight: &Flight) -> Result<i32> {
+pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool) -> Result<i32> {
+    if json {
+        super::emit(
+            out,
+            &crate::report::json(&crate::report::FlightRecord::of(flight)),
+        )?;
+        return Ok(OK);
+    }
     let length: f64 = flight.chainage().last().copied().unwrap_or(0.0)
         + flight.steps.last().map_or(0.0, |s| s.lock.chamber.length);
     say!(

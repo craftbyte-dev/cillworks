@@ -16,18 +16,22 @@ pub(super) fn run(
     settings: Settings,
     log: bool,
     json: bool,
+    csv: bool,
 ) -> Result<i32> {
     let day = schedule::run(flight, arrivals, settings)?;
+    let record = crate::report::DayRecord::of(flight, &day);
+    let code = if day.warnings.is_empty() {
+        OK
+    } else {
+        FINDINGS
+    };
+    if csv {
+        super::emit(out, &record.boats_csv())?;
+        return Ok(code);
+    }
     if json {
-        super::emit(
-            out,
-            &crate::report::json(&crate::report::DayRecord::of(flight, &day)),
-        )?;
-        return Ok(if day.warnings.is_empty() {
-            OK
-        } else {
-            FINDINGS
-        });
+        super::emit(out, &crate::report::json(&record))?;
+        return Ok(code);
     }
     let n = day.logs.len();
     say!(

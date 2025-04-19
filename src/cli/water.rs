@@ -1,8 +1,9 @@
 //! `cillworks summit` and `cillworks season`: the summit's water for a day and for a
 //! season of weather.
 
-use super::{FINDINGS, OK};
+use super::{Form, FINDINGS, OK};
 use crate::error::{Error, Result};
+use crate::report::{self, SeasonDay, SummitRecord};
 use crate::season;
 use crate::spec::{File, Water};
 use crate::units;
@@ -19,11 +20,41 @@ pub(super) fn summit(
     file: &File,
     boats: Option<f64>,
     evaporation: f64,
+    json: bool,
 ) -> Result<i32> {
     let w = water(file)?;
     let boats = boats.unwrap_or(w.plan.boats);
     let at_ends: Vec<f64> = w.plan.ends.iter().map(|s| s * boats).collect();
     let b = w.summit.balance(&at_ends, w.plan.per_boat, evaporation)?;
+    let can: f64 = w
+        .reservoirs
+        .iter()
+        .map(|r| r.feeder * (1.0 - r.feeder_loss) * 86_400.0)
+        .sum();
+    let short = !w.reservoirs.is_empty() && can < b.wanted();
+    let code = if short { FINDINGS } else { OK };
+    if json {
+        let record = SummitRecord {
+            flight: file.flight.name.clone(),
+            boats,
+            lockage_m3: w
+                .summit
+                .ends
+                .iter()
+                .map(|e| e.name.clone())
+                .zip(b.lockage.iter().copied())
+                .collect(),
+            leakage_m3: b.leakage,
+            seepage_m3: b.seepage,
+            evaporation_m3: b.evaporation,
+            streams_m3: b.streams,
+            pumped_m3: b.pumped,
+            pump_energy_kwh: b.energy,
+            wanted_m3: b.wanted(),
+        };
+        super::emit(out, &report::json(&record))?;
+        return Ok(code);
+    }
     say!(
         out,
         "A day at the summit of {} with {boats:.0} boats taking {:.2} lockfuls each",
@@ -54,20 +85,14 @@ pub(super) fn summit(
         units::cubic_metres(b.wanted()),
         b.wanted() / 86.4
     );
-    let can: f64 = w
-        .reservoirs
-        .iter()
-        .map(|r| r.feeder * (1.0 - r.feeder_loss) * 86_400.0)
-        .sum();
-    if !w.reservoirs.is_empty() && can < b.wanted() {
+    if short {
         say!(
             out,
             "! the feeders can bring only {} a day to the summit",
             units::cubic_metres(can)
         );
-        return Ok(FINDINGS);
     }
-    Ok(OK)
+    Ok(code)
 }
 
 pub(super) fn run_season(
@@ -75,10 +100,27 @@ pub(super) fn run_season(
     file: &File,
     weather: &str,
     daily: bool,
+    form: Form,
 ) -> Result<i32> {
     let w = water(file)?;
     let days = season::parse_weather(weather)?;
     let run = season::run(&w.summit, &w.reservoirs, &w.start, &days, &w.plan)?;
+    let closed = run
+        .iter()
+        .any(|d| d.boats == 0.0 && d.restriction.is_some());
+    let code = if closed { FINDINGS } else { OK };
+    let records: Vec<SeasonDay> = run.iter().map(SeasonDay::of).collect();
+    match form {
+        Form::Json => {
+            super::emit(out, &report::json(&records))?;
+            return Ok(code);
+        }
+        Form::Csv => {
+            super::emit(out, &report::season_csv(&records))?;
+            return Ok(code);
+        }
+        Form::Text => {}
+    }
     let lowest = run.iter().map(|d| d.stored).fold(f64::INFINITY, f64::min);
     say!(
         out,
@@ -133,8 +175,5 @@ pub(super) fn run_season(
             );
         }
     }
-    let closed = run
-        .iter()
-        .any(|d| d.boats == 0.0 && d.restriction.is_some());
-    Ok(if closed { FINDINGS } else { OK })
+    Ok(code)
 }

@@ -23,6 +23,7 @@ pub(super) fn run(
     log: &str,
     lining: &str,
     limit: &str,
+    json: bool,
 ) -> Result<i32> {
     let readings = gauges::parse(log)?;
     let lining = match losses::lining(lining) {
@@ -31,6 +32,15 @@ pub(super) fn run(
     };
     let limit = units::parse(limit, Kind::Flow)?;
     let estimates = gauges::leaks(flight, &readings, lining)?;
+    if json {
+        let records: Vec<crate::report::LeakRecord> = estimates
+            .iter()
+            .map(crate::report::LeakRecord::of)
+            .collect();
+        super::emit(out, &crate::report::json(&records))?;
+        let worst = gauges::worst(&estimates, limit);
+        return Ok(if worst.is_empty() { OK } else { FINDINGS });
+    }
     say!(
         out,
         "Leaks in {} from {} readings, seepage taken at {:.0} mm a day",

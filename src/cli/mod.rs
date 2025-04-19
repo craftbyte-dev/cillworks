@@ -202,8 +202,11 @@ enum Command {
         #[arg(long, conflicts_with = "json")]
         log: bool,
         /// write the day as JSON, every boat included
-        #[arg(long)]
+        #[arg(long, conflicts_with = "csv")]
         json: bool,
+        /// write every boat's day as CSV
+        #[arg(long, conflicts_with = "log")]
+        csv: bool,
     },
     /// A day's water at the summit: what goes out, what comes in, what the feeders find
     Summit {
@@ -215,6 +218,9 @@ enum Command {
         /// evaporation off the summit, in mm
         #[arg(long, default_value_t = 3.0)]
         evaporation: f64,
+        /// write the balance as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// A season of weather at the summit, and the restrictions it brings
     Season {
@@ -225,6 +231,12 @@ enum Command {
         /// list every day
         #[arg(long)]
         daily: bool,
+        /// write every day as JSON
+        #[arg(long, conflicts_with = "csv")]
+        json: bool,
+        /// write every day as CSV
+        #[arg(long)]
+        csv: bool,
     },
     /// The leak past each lock, from how the pounds fell in a night's level log
     Leaks {
@@ -238,6 +250,9 @@ enum Command {
         /// a leak worth mending, such as 3l/s
         #[arg(long, default_value = "3 l/s")]
         limit: String,
+        /// write the leaks as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
@@ -332,24 +347,40 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             log,
             lining,
             limit,
+            json,
         } => {
             let text = std::fs::read_to_string(&log)
                 .map_err(|e| Error::File(format!("{}: {e}", log.display())))?;
-            leaks::run(out, &load(&flight)?, &text, &lining, &limit)
+            leaks::run(out, &load(&flight)?, &text, &lining, &limit, json)
         }
         Command::Summit {
             flight,
             boats,
             evaporation,
-        } => water::summit(out, &crate::spec::load_file(&flight)?, boats, evaporation),
+            json,
+        } => water::summit(
+            out,
+            &crate::spec::load_file(&flight)?,
+            boats,
+            evaporation,
+            json,
+        ),
         Command::Season {
             flight,
             weather,
             daily,
+            json,
+            csv,
         } => {
             let text = std::fs::read_to_string(&weather)
                 .map_err(|e| Error::File(format!("{}: {e}", weather.display())))?;
-            water::run_season(out, &crate::spec::load_file(&flight)?, &text, daily)
+            water::run_season(
+                out,
+                &crate::spec::load_file(&flight)?,
+                &text,
+                daily,
+                Form::of(json, csv),
+            )
         }
         Command::Day {
             flight,
@@ -366,6 +397,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             no_make_up,
             log,
             json,
+            csv,
         } => {
             let arrivals = match arrivals {
                 Some(path) => {
@@ -391,7 +423,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 },
                 ..Default::default()
             };
-            day::run(out, &load(&flight)?, &arrivals, settings, log, json)
+            day::run(out, &load(&flight)?, &arrivals, settings, log, json, csv)
         }
         Command::Pass {
             flight,
@@ -501,6 +533,24 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 boat,
             },
         ),
+    }
+}
+
+/// How a command writes what it found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Form {
+    Text,
+    Json,
+    Csv,
+}
+
+impl Form {
+    fn of(json: bool, csv: bool) -> Form {
+        match (json, csv) {
+            (true, _) => Form::Json,
+            (_, true) => Form::Csv,
+            _ => Form::Text,
+        }
     }
 }
 

@@ -77,3 +77,55 @@ fn a_day_as_json() {
         cillworks::cli::USAGE
     );
 }
+
+#[test]
+fn the_water_as_json_and_csv() {
+    let path = common::water_file("json-water.toml");
+    let r = run(&["summit", &path, "--json"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let v = parse(&r.out);
+    assert_eq!(v["lockage_m3"][1][0], "Far top lock");
+    assert!(v["wanted_m3"].as_f64().unwrap() > 0.0);
+    let mut weather = String::from("day,rain,evaporation\n");
+    for d in 1..=5 {
+        weather.push_str(&format!("2025-07-0{d},0,3\n"));
+    }
+    let w = common::file("json-weather.csv", &weather);
+    let r = run(&["season", &path, w.to_str().unwrap(), "--json"]);
+    let days = parse(&r.out);
+    assert_eq!(days.as_array().unwrap().len(), 5);
+    assert_eq!(days[0]["restriction"], serde_json::Value::Null);
+    let r = run(&["season", &path, w.to_str().unwrap(), "--csv"]);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert_eq!(
+        lines[0],
+        "day,stored,restriction,boats,wanted_m3,delivered_m3,summit_down_m"
+    );
+    assert_eq!(lines.len(), 6);
+    assert!(
+        lines[1].starts_with("2025-07-01,1.0000,,50.0,"),
+        "{}",
+        lines[1]
+    );
+}
+
+#[test]
+fn a_day_as_csv_and_leaks_as_json() {
+    let path = flight_file("csv-day.toml");
+    let r = run(&["day", &path, "--boats", "6", "--csv"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert_eq!(lines[0], "boat,direction,arrived,cleared,waited_s,shared");
+    assert_eq!(lines.len(), 7);
+    assert!(lines[1].starts_with("Boat "));
+    let log = common::file(
+        "json-leaks.csv",
+        "time,pound,level\n2025-05-05 22:00,Pound 1,1.22 m\n2025-05-06 06:00,Pound 1,1.10 m\n",
+    );
+    let r = run(&["leaks", &path, log.to_str().unwrap(), "--json"]);
+    assert_eq!(r.code, FINDINGS, "{}", r.out);
+    let v = parse(&r.out);
+    assert_eq!(v[1]["locks"], "Lock 2");
+    assert!((v[1]["fall_m_per_hour"].as_f64().unwrap() - 0.015).abs() < 1e-9);
+    assert_eq!(cillworks::report::csv_cell("a, \"b\""), "\"a, \"\"b\"\"\"");
+}

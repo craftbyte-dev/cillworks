@@ -15,6 +15,7 @@ macro_rules! say {
 }
 
 mod day;
+mod draw;
 mod fill;
 mod gates;
 mod info;
@@ -254,6 +255,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// The flight drawn in long section as SVG
+    Draw {
+        /// the flight file
+        flight: PathBuf,
+        /// the file to write; the drawing goes to the output when left out
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// How long each chamber takes to fill and empty through its paddles
     Fill {
         /// the flight file
@@ -342,6 +351,9 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
+        Command::Draw { flight, output } => {
+            draw::long_section(out, &load(&flight)?, output.as_deref())
+        }
         Command::Leaks {
             flight,
             log,

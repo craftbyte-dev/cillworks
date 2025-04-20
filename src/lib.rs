@@ -27,6 +27,7 @@ pub mod season;
 pub mod sidepond;
 pub mod spec;
 pub mod summit;
+pub mod svg;
 pub mod timing;
 pub mod traffic;
 pub mod units;

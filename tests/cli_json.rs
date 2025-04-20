@@ -129,3 +129,21 @@ fn a_day_as_csv_and_leaks_as_json() {
     assert!((v[1]["fall_m_per_hour"].as_f64().unwrap() - 0.015).abs() < 1e-9);
     assert_eq!(cillworks::report::csv_cell("a, \"b\""), "\"a, \"\"b\"\"\"");
 }
+
+#[test]
+fn drawing_the_flight() {
+    let path = flight_file("draw.toml");
+    let r = run(&["draw", &path]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(r.out.starts_with("<svg "));
+    let file = std::env::temp_dir().join(format!("cillworks-draw-{}.svg", std::process::id()));
+    let r = run(&["draw", &path, "--output", file.to_str().unwrap()]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(r.out.starts_with("wrote "));
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains(">Short pound</text>"));
+    let r = run(&["draw", &path, "--output", "/no/such/dir/x.svg"]);
+    assert_eq!(r.code, cillworks::cli::FAILED);
+    assert!(r.err.contains("writing: /no/such/dir/x.svg"), "{}", r.err);
+}

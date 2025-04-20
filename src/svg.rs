@@ -1,0 +1,219 @@
+//! Drawings as SVG: the flight in long section, a day's boats on a time and distance
+//! chart, a season's storage, and a chamber filling.
+//!
+//! Each drawing is plain SVG 1.1 with no scripts and no outside fonts, so it opens in any
+//! browser and prints as it looks.
+
+use crate::flight::Flight;
+
+/// The page around a drawing's plot, px.
+const MARGIN: f64 = 50.0;
+
+/// Escapes text for an SVG document.
+pub fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// A drawing being built: its size and the elements in it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Canvas {
+    pub width: f64,
+    pub height: f64,
+    parts: Vec<String>,
+}
+
+impl Canvas {
+    pub fn new(width: f64, height: f64) -> Canvas {
+        Canvas {
+            width,
+            height,
+            parts: Vec::new(),
+        }
+    }
+
+    pub fn line(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, style: &str) {
+        self.parts.push(format!(
+            "<line x1=\"{x1:.1}\" y1=\"{y1:.1}\" x2=\"{x2:.1}\" y2=\"{y2:.1}\" {style}/>"
+        ));
+    }
+
+    pub fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, style: &str) {
+        self.parts.push(format!(
+            "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"{:.1}\" {style}/>",
+            w.max(0.0),
+            h.max(0.0)
+        ));
+    }
+
+    pub fn polyline(&mut self, points: &[(f64, f64)], style: &str) {
+        let pts: Vec<String> = points
+            .iter()
+            .map(|(x, y)| format!("{x:.1},{y:.1}"))
+            .collect();
+        self.parts.push(format!(
+            "<polyline points=\"{}\" fill=\"none\" {style}/>",
+            pts.join(" ")
+        ));
+    }
+
+    pub fn text(&mut self, x: f64, y: f64, text: &str, style: &str) {
+        self.parts.push(format!(
+            "<text x=\"{x:.1}\" y=\"{y:.1}\" {style}>{}</text>",
+            escape(text)
+        ));
+    }
+
+    /// The finished document.
+    pub fn finish(&self, title: &str) -> String {
+        let mut out = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w:.0}\" height=\"{h:.0}\" \
+             viewBox=\"0 0 {w:.0} {h:.0}\" font-family=\"sans-serif\" font-size=\"11\">\n",
+            w = self.width,
+            h = self.height
+        );
+        out.push_str(&format!("<title>{}</title>\n", escape(title)));
+        out.push_str(&format!(
+            "<rect width=\"{:.0}\" height=\"{:.0}\" fill=\"white\"/>\n",
+            self.width, self.height
+        ));
+        for p in &self.parts {
+            out.push_str(p);
+            out.push('\n');
+        }
+        out.push_str("</svg>\n");
+        out
+    }
+}
+
+/// Maps a range of values onto a range of pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scale {
+    pub from: (f64, f64),
+    pub to: (f64, f64),
+}
+
+impl Scale {
+    pub fn at(&self, v: f64) -> f64 {
+        let span = self.from.1 - self.from.0;
+        let t = if span.abs() < f64::EPSILON {
+            0.5
+        } else {
+            (v - self.from.0) / span
+        };
+        self.to.0 + t * (self.to.1 - self.to.0)
+    }
+}
+
+/// The flight in long section: each chamber a step down, each pound at its level, the
+/// pounds' names along the top and the locks' along the bottom. Lengths are drawn true
+/// along the canal and heights exaggerated to fill the page.
+pub fn long_section(flight: &Flight) -> String {
+    let (w, h) = (900.0, 420.0);
+    let mut c = Canvas::new(w, h);
+    let chain = flight.chainage();
+    let last = flight.steps.len() - 1;
+    let end = chain[last] + flight.steps[last].lock.chamber.length;
+    let lead = (end * 0.08).max(30.0);
+    let x = Scale {
+        from: (-lead, end + lead),
+        to: (MARGIN, w - MARGIN),
+    };
+    let reaches = flight.reaches();
+    let bottom = reaches[reaches.len() - 1];
+    let low = bottom.level - bottom.pound.depth - 0.5;
+    let high = flight.top.level + 1.0;
+    let y = Scale {
+        from: (low, high),
+        to: (h - MARGIN, MARGIN),
+    };
+    let water = "stroke=\"#1f6fb2\" stroke-width=\"2\"";
+    let bed = "stroke=\"#7a5c3a\" stroke-width=\"1.5\"";
+    // the top pound runs in from the left
+    let mut at = -lead;
+    let mut reach = 0;
+    let mut level = flight.top.level;
+    let mut depth = flight.top.pound.depth;
+    for (i, step) in flight.steps.iter().enumerate() {
+        let start = chain[i];
+        let length = step.lock.chamber.length;
+        if start > at {
+            c.line(x.at(at), y.at(level), x.at(start), y.at(level), water);
+            c.line(
+                x.at(at),
+                y.at(level - depth),
+                x.at(start),
+                y.at(level - depth),
+                bed,
+            );
+            let name = &reaches[reach].pound.name;
+            c.text(
+                x.at((at + start) / 2.0),
+                y.at(level) - 8.0,
+                name,
+                "text-anchor=\"middle\" fill=\"#1f6fb2\"",
+            );
+        }
+        let fall = step.lock.chamber.rise;
+        let floor = level - fall - step.lock.chamber.depth;
+        c.rect(
+            x.at(start),
+            y.at(level + 0.3),
+            x.at(start + length) - x.at(start),
+            y.at(floor) - y.at(level + 0.3),
+            "fill=\"#e8e8e8\" stroke=\"#555\"",
+        );
+        c.text(
+            x.at(start + length / 2.0),
+            h - MARGIN + 18.0,
+            step.lock.name(),
+            "text-anchor=\"middle\"",
+        );
+        level -= fall;
+        at = start + length;
+        if let Some(r) = &step.below {
+            reach += 1;
+            level = r.level;
+            depth = r.pound.depth;
+        }
+    }
+    c.line(x.at(at), y.at(level), x.at(end + lead), y.at(level), water);
+    c.line(
+        x.at(at),
+        y.at(level - depth),
+        x.at(end + lead),
+        y.at(level - depth),
+        bed,
+    );
+    c.text(
+        x.at((at + end + lead) / 2.0),
+        y.at(level) - 8.0,
+        &bottom.pound.name,
+        "text-anchor=\"middle\" fill=\"#1f6fb2\"",
+    );
+    for group in flight.staircases() {
+        let a = chain[group[0]];
+        let b = chain[group[group.len() - 1]]
+            + flight.steps[group[group.len() - 1]].lock.chamber.length;
+        c.text(
+            x.at((a + b) / 2.0),
+            MARGIN - 18.0,
+            "staircase",
+            "text-anchor=\"middle\" font-style=\"italic\"",
+        );
+    }
+    c.text(
+        MARGIN,
+        24.0,
+        &format!(
+            "{}: {} locks falling {:.2} m",
+            flight.name,
+            flight.steps.len(),
+            flight.fall()
+        ),
+        "font-size=\"14\"",
+    );
+    c.finish(&format!("{} in long section", flight.name))
+}

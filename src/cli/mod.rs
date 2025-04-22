@@ -208,6 +208,9 @@ enum Command {
         /// write every boat's day as CSV
         #[arg(long, conflicts_with = "log")]
         csv: bool,
+        /// draw the day on a time and distance chart in this SVG file as well
+        #[arg(long)]
+        svg: Option<PathBuf>,
     },
     /// A day's water at the summit: what goes out, what comes in, what the feeders find
     Summit {
@@ -410,6 +413,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             log,
             json,
             csv,
+            svg,
         } => {
             let arrivals = match arrivals {
                 Some(path) => {
@@ -435,7 +439,13 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 },
                 ..Default::default()
             };
-            day::run(out, &load(&flight)?, &arrivals, settings, log, json, csv)
+            let to = day::Outputs {
+                log,
+                json,
+                csv,
+                svg: svg.as_deref(),
+            };
+            day::run(out, &load(&flight)?, &arrivals, settings, &to)
         }
         Command::Pass {
             flight,

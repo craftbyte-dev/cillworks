@@ -9,16 +9,32 @@ use crate::traffic;
 use crate::units;
 use std::io::Write;
 
+/// What a day is written as.
+pub(super) struct Outputs<'a> {
+    pub log: bool,
+    pub json: bool,
+    pub csv: bool,
+    pub svg: Option<&'a std::path::Path>,
+}
+
 pub(super) fn run(
     out: &mut dyn Write,
     flight: &Flight,
     arrivals: &[Arrival],
     settings: Settings,
-    log: bool,
-    json: bool,
-    csv: bool,
+    to: &Outputs,
 ) -> Result<i32> {
+    let Outputs {
+        log,
+        json,
+        csv,
+        svg,
+    } = *to;
     let day = schedule::run(flight, arrivals, settings)?;
+    if let Some(path) = svg {
+        std::fs::write(path, crate::svg::day_chart(flight, &day))
+            .map_err(|e| crate::error::Error::Io(format!("{}: {e}", path.display())))?;
+    }
     let record = crate::report::DayRecord::of(flight, &day);
     let code = if day.warnings.is_empty() {
         OK

@@ -5,6 +5,8 @@
 //! browser and prints as it looks.
 
 use crate::flight::Flight;
+use crate::passage::Direction;
+use crate::schedule::{self, Day};
 
 /// The page around a drawing's plot, px.
 const MARGIN: f64 = 50.0;
@@ -216,4 +218,100 @@ pub fn long_section(flight: &Flight) -> String {
         "font-size=\"14\"",
     );
     c.finish(&format!("{} in long section", flight.name))
+}
+
+/// A day on a time and distance chart: time across, the flight down the page from the
+/// top lock, and each boat a line that runs flat while she waits and steps through each
+/// lock as she is worked. Boats going down are drawn in one colour, going up in another.
+pub fn day_chart(flight: &Flight, day: &Day) -> String {
+    let (w, h) = (1000.0, 520.0);
+    let mut c = Canvas::new(w, h);
+    let units = schedule::units(flight);
+    let chain = flight.chainage();
+    // each unit from where its first chamber starts to where its last ends
+    let span: Vec<(f64, f64)> = units
+        .iter()
+        .map(|u| {
+            let last = u[u.len() - 1];
+            (
+                chain[u[0]],
+                chain[last] + flight.steps[last].lock.chamber.length,
+            )
+        })
+        .collect();
+    let end = span.last().map_or(1.0, |s| s.1);
+    let start = day
+        .logs
+        .iter()
+        .map(|l| l.arrived)
+        .fold(f64::INFINITY, f64::min);
+    let finish = day.last();
+    let (t0, t1) = if start.is_finite() && finish > start {
+        (
+            (start / 3600.0).floor() * 3600.0,
+            (finish / 3600.0).ceil() * 3600.0,
+        )
+    } else {
+        (0.0, 3600.0)
+    };
+    let x = Scale {
+        from: (t0, t1),
+        to: (MARGIN + 60.0, w - MARGIN),
+    };
+    let y = Scale {
+        from: (0.0, end),
+        to: (MARGIN, h - MARGIN),
+    };
+    let grid = "stroke=\"#ddd\" stroke-width=\"1\"";
+    let mut hour = t0;
+    while hour <= t1 + 1.0 {
+        c.line(x.at(hour), MARGIN, x.at(hour), h - MARGIN, grid);
+        c.text(
+            x.at(hour),
+            h - MARGIN + 16.0,
+            &crate::traffic::time_of_day(hour),
+            "text-anchor=\"middle\"",
+        );
+        hour += 3600.0;
+    }
+    for (u, (a, b)) in units.iter().zip(&span) {
+        c.rect(
+            MARGIN + 60.0,
+            y.at(*a),
+            w - 2.0 * MARGIN - 60.0,
+            y.at(*b) - y.at(*a),
+            "fill=\"#f2f2f2\"",
+        );
+        let name = flight.steps[u[0]].lock.name();
+        c.text(
+            MARGIN + 54.0,
+            (y.at(*a) + y.at(*b)) / 2.0 + 4.0,
+            name,
+            "text-anchor=\"end\"",
+        );
+    }
+    for log in &day.logs {
+        let down = log.direction == Direction::Down;
+        let mut pts = Vec::new();
+        for v in &log.trail {
+            let (a, b) = span[v.unit];
+            let (enter, leave) = if down { (a, b) } else { (b, a) };
+            pts.push((x.at(v.reached), y.at(enter)));
+            pts.push((x.at(v.started), y.at(enter)));
+            pts.push((x.at(v.left), y.at(leave)));
+        }
+        let colour = if down { "#c0392b" } else { "#1f6fb2" };
+        c.polyline(&pts, &format!("stroke=\"{colour}\" stroke-width=\"1.5\""));
+    }
+    c.text(
+        MARGIN,
+        24.0,
+        &format!(
+            "{}: {} boats, down in red and up in blue",
+            flight.name,
+            day.logs.len()
+        ),
+        "font-size=\"14\"",
+    );
+    c.finish(&format!("A day at {}", flight.name))
 }

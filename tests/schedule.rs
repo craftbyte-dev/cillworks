@@ -195,3 +195,29 @@ fn the_keeper_keeps_the_pounds_up() {
     assert!(b.lowest[1] > 0.85, "{:?}", b.lowest);
     assert!(b.from_top > a.from_top);
 }
+
+#[test]
+fn every_boat_leaves_a_trail() {
+    let s = Settings {
+        start: Level::Full,
+        share: 0,
+        ..Settings::default()
+    };
+    let arrivals = [
+        arrive("Ada", Direction::Down, 0.0),
+        arrive("Bea", Direction::Up, 100.0),
+    ];
+    let day = schedule::run(&flight(), &arrivals, s).unwrap();
+    for log in &day.logs {
+        assert_eq!(log.trail.len(), 3);
+        assert!(log
+            .trail
+            .iter()
+            .all(|v| v.reached <= v.started && v.started < v.left));
+        assert!(log.trail.windows(2).all(|w| w[0].left < w[1].reached));
+        assert!((log.trail[2].left - log.finished).abs() < 1e-9);
+    }
+    // down from the top lock, up from the bottom
+    assert_eq!(day.logs[0].trail[0].unit, 0);
+    assert_eq!(day.logs[1].trail[0].unit, 2);
+}

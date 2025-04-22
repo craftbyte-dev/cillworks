@@ -77,6 +77,18 @@ pub struct Log {
     pub waited: f64,
     /// the chambers she shared with another boat
     pub shared: usize,
+    /// at each lock or staircase on her way: which, when she reached it, when it was
+    /// started for her and when she left it
+    pub trail: Vec<Visit>,
+}
+
+/// A boat at one lock or staircase.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Visit {
+    pub unit: usize,
+    pub reached: f64,
+    pub started: f64,
+    pub left: f64,
 }
 
 impl Log {
@@ -273,6 +285,12 @@ impl Sim<'_> {
         for &(b, arrived) in &group {
             let log = self.logs[b].as_mut().expect("a boat on the move has a log");
             log.waited += t - arrived;
+            log.trail.push(Visit {
+                unit,
+                reached: arrived,
+                started: t,
+                left: t + held,
+            });
             log.shared += usize::from(group.len() > 1);
             match route.get(at + 1) {
                 Some(&next) => {
@@ -348,6 +366,7 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
             finished: f64::NAN,
             waited: 0.0,
             shared: 0,
+            trail: Vec::new(),
         });
         let first = sim.route(a.direction)[0];
         sim.push(

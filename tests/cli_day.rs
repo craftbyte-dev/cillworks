@@ -100,3 +100,13 @@ fn a_widebeam_is_turned_away() {
     assert_eq!(r.code, FAILED);
     assert!(r.err.contains("is not a duration"), "{}", r.err);
 }
+
+#[test]
+fn a_day_drawn() {
+    let path = flight_file("day-svg.toml");
+    let svg = std::env::temp_dir().join(format!("cillworks-day-{}.svg", std::process::id()));
+    let r = run(&["day", &path, "--boats", "8", "--svg", svg.to_str().unwrap()]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let doc = std::fs::read_to_string(&svg).unwrap();
+    assert_eq!(doc.matches("<polyline").count(), 8);
+}

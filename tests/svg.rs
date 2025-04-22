@@ -6,7 +6,7 @@ name = "Drawn & quartered"
 
 [chamber]
 length = "74 ft"
-width = "7 ft"
+width = "7 ft 6 in"
 
 [pound]
 bed = "5 m"
@@ -91,4 +91,31 @@ fn the_long_section() {
         let v: f64 = cap.split('"').next().unwrap().parse().unwrap();
         assert!((0.0..=900.0).contains(&v), "{v}");
     }
+}
+
+#[test]
+fn a_day_on_a_time_and_distance_chart() {
+    use cillworks::passage::Direction;
+    use cillworks::schedule::{self, Arrival, Settings};
+    let f = spec::parse(FLIGHT).unwrap();
+    let boat = cillworks::boat::Boat::of_kind("short narrowboat").unwrap();
+    let arrivals: Vec<Arrival> = (0..4)
+        .map(|k| Arrival {
+            boat: boat.clone(),
+            direction: if k % 2 == 0 {
+                Direction::Down
+            } else {
+                Direction::Up
+            },
+            at: 9.0 * 3600.0 + k as f64 * 600.0,
+        })
+        .collect();
+    let day = schedule::run(&f, &arrivals, Settings::default()).unwrap();
+    let doc = svg::day_chart(&f, &day);
+    assert!(doc.contains("<title>A day at Drawn &amp; quartered</title>"));
+    assert_eq!(doc.matches("<polyline").count(), 4);
+    assert_eq!(doc.matches("stroke=\"#c0392b\"").count(), 2);
+    assert!(doc.contains(">09:00</text>"));
+    // the staircase is one place to queue, named by its top chamber
+    assert!(doc.contains(">Stair top</text>") && !doc.contains(">Stair foot</text>"));
 }

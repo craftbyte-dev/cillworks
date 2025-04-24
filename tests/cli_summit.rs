@@ -105,3 +105,24 @@ fn a_wet_season() {
     let r = run(&["season", &path, "missing.csv"]);
     assert_eq!(r.code, FAILED);
 }
+
+#[test]
+fn a_season_charted() {
+    let path = water_file("season-svg.toml");
+    let w = file(
+        "season-svg.csv",
+        "day,rain,evaporation\nd1,0,3\nd2,0,3\nd3,0,3\n",
+    );
+    let svg = std::env::temp_dir().join(format!("cillworks-season-{}.svg", std::process::id()));
+    let r = run(&[
+        "season",
+        &path,
+        w.to_str().unwrap(),
+        "--svg",
+        svg.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(std::fs::read_to_string(&svg)
+        .unwrap()
+        .contains("the reservoirs through the season"));
+}

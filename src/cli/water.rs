@@ -101,6 +101,7 @@ pub(super) fn run_season(
     weather: &str,
     daily: bool,
     form: Form,
+    svg: Option<&std::path::Path>,
 ) -> Result<i32> {
     let w = water(file)?;
     let days = season::parse_weather(weather)?;
@@ -110,6 +111,11 @@ pub(super) fn run_season(
         .any(|d| d.boats == 0.0 && d.restriction.is_some());
     let code = if closed { FINDINGS } else { OK };
     let records: Vec<SeasonDay> = run.iter().map(SeasonDay::of).collect();
+    if let Some(path) = svg {
+        let title = format!("{}: the reservoirs through the season", file.flight.name);
+        let doc = crate::svg::season_chart(&title, &run, &w.plan.restrictions);
+        std::fs::write(path, doc).map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
+    }
     match form {
         Form::Json => {
             super::emit(out, &report::json(&records))?;

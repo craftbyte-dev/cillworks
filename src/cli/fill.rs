@@ -15,6 +15,7 @@ pub(super) fn run(
     lock: Option<&str>,
     every: f64,
     boat: Option<&Boat>,
+    svg: Option<&std::path::Path>,
 ) -> Result<i32> {
     let times = Times::default();
     let mut heavy = 0;
@@ -78,6 +79,11 @@ pub(super) fn run(
                     Error::Flight(format!("{}: there is no lock called {name:?}", flight.name))
                 })?;
             let f = filling::fill(&l.chamber, &l.top_paddles, times.within, 0.5)?;
+            if let Some(path) = svg {
+                let doc = crate::svg::fill_chart(l.name(), &f, l.chamber.rise);
+                std::fs::write(path, doc)
+                    .map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
+            }
             say!(
                 out,
                 "{} filling through {} paddles: full in {}",

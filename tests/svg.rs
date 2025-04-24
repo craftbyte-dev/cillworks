@@ -119,3 +119,31 @@ fn a_day_on_a_time_and_distance_chart() {
     // the staircase is one place to queue, named by its top chamber
     assert!(doc.contains(">Stair top</text>") && !doc.contains(">Stair foot</text>"));
 }
+
+#[test]
+fn a_season_and_a_fill_charted() {
+    use cillworks::season::{usual_restrictions, Day};
+    let days: Vec<Day> = (0..30)
+        .map(|k| Day {
+            day: format!("2025-07-{:02}", k + 1),
+            stored: 1.0 - k as f64 / 40.0,
+            restriction: None,
+            boats: 50.0,
+            wanted: 4000.0,
+            delivered: 4000.0,
+            summit_down: 0.0,
+        })
+        .collect();
+    let doc = svg::season_chart("Dry July", &days, &usual_restrictions());
+    assert!(doc.contains("<title>Dry July</title>"));
+    assert_eq!(doc.matches("stroke-dasharray").count(), 3);
+    assert!(doc.contains(">restricted hours</text>"));
+    assert!(doc.contains(">2025-07-01</text>") && doc.contains(">2025-07-30</text>"));
+    let f = spec::parse(FLIGHT).unwrap();
+    let lock = &f.steps[0].lock;
+    let run = cillworks::filling::fill(&lock.chamber, &lock.top_paddles, 0.03, 0.5).unwrap();
+    let doc = svg::fill_chart("Lock 1", &run, lock.chamber.rise);
+    assert_eq!(doc.matches("<polyline").count(), 2);
+    assert!(doc.contains(">0 min</text>") && doc.contains(">4 min</text>"));
+    assert!(doc.contains(">level, to 2.20 m</text>"));
+}

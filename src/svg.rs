@@ -315,3 +315,131 @@ pub fn day_chart(flight: &Flight, day: &Day) -> String {
     );
     c.finish(&format!("A day at {}", flight.name))
 }
+
+/// A season's storage: the share of the usable water held day by day, with a dashed
+/// line where each restriction comes in.
+pub fn season_chart(
+    title: &str,
+    days: &[crate::season::Day],
+    restrictions: &[crate::season::Restriction],
+) -> String {
+    let (w, h) = (900.0, 380.0);
+    let mut c = Canvas::new(w, h);
+    let n = days.len().max(2) as f64;
+    let x = Scale {
+        from: (0.0, n - 1.0),
+        to: (MARGIN + 30.0, w - MARGIN),
+    };
+    let y = Scale {
+        from: (0.0, 1.0),
+        to: (h - MARGIN, MARGIN),
+    };
+    for pct in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        c.line(
+            x.at(0.0),
+            y.at(pct),
+            x.at(n - 1.0),
+            y.at(pct),
+            "stroke=\"#eee\"",
+        );
+        c.text(
+            MARGIN + 24.0,
+            y.at(pct) + 4.0,
+            &format!("{:.0}%", pct * 100.0),
+            "text-anchor=\"end\"",
+        );
+    }
+    for r in restrictions {
+        c.line(
+            x.at(0.0),
+            y.at(r.below),
+            x.at(n - 1.0),
+            y.at(r.below),
+            "stroke=\"#c0392b\" stroke-dasharray=\"6 4\"",
+        );
+        c.text(
+            x.at(n - 1.0) - 4.0,
+            y.at(r.below) - 4.0,
+            &r.name,
+            "text-anchor=\"end\" fill=\"#c0392b\"",
+        );
+    }
+    let pts: Vec<(f64, f64)> = days
+        .iter()
+        .enumerate()
+        .map(|(i, d)| (x.at(i as f64), y.at(d.stored)))
+        .collect();
+    c.polyline(&pts, "stroke=\"#1f6fb2\" stroke-width=\"2\"");
+    if let (Some(a), Some(b)) = (days.first(), days.last()) {
+        c.text(x.at(0.0), h - MARGIN + 16.0, &a.day, "");
+        c.text(
+            x.at(n - 1.0),
+            h - MARGIN + 16.0,
+            &b.day,
+            "text-anchor=\"end\"",
+        );
+    }
+    c.text(MARGIN, 24.0, title, "font-size=\"14\"");
+    c.finish(title)
+}
+
+/// A chamber filling: its level and the flow in, against time.
+pub fn fill_chart(name: &str, run: &crate::filling::Run, rise: f64) -> String {
+    let (w, h) = (800.0, 360.0);
+    let mut c = Canvas::new(w, h);
+    let x = Scale {
+        from: (0.0, run.time.max(1.0)),
+        to: (MARGIN + 30.0, w - MARGIN - 30.0),
+    };
+    let level = Scale {
+        from: (0.0, rise),
+        to: (h - MARGIN, MARGIN),
+    };
+    let flow = Scale {
+        from: (0.0, run.peak_flow.max(1e-9)),
+        to: (h - MARGIN, MARGIN),
+    };
+    let mut minute = 0.0;
+    while minute <= run.time {
+        c.line(
+            x.at(minute),
+            MARGIN,
+            x.at(minute),
+            h - MARGIN,
+            "stroke=\"#eee\"",
+        );
+        c.text(
+            x.at(minute),
+            h - MARGIN + 16.0,
+            &format!("{:.0} min", minute / 60.0),
+            "text-anchor=\"middle\"",
+        );
+        minute += 60.0;
+    }
+    let levels: Vec<(f64, f64)> = run
+        .samples
+        .iter()
+        .map(|s| (x.at(s.t), level.at(s.level)))
+        .collect();
+    let flows: Vec<(f64, f64)> = run
+        .samples
+        .iter()
+        .map(|s| (x.at(s.t), flow.at(s.flow)))
+        .collect();
+    c.polyline(&levels, "stroke=\"#1f6fb2\" stroke-width=\"2\"");
+    c.polyline(&flows, "stroke=\"#c0392b\" stroke-width=\"1.5\"");
+    c.text(
+        MARGIN,
+        h - MARGIN + 34.0,
+        &format!("level, to {rise:.2} m"),
+        "fill=\"#1f6fb2\"",
+    );
+    c.text(
+        w - MARGIN,
+        h - MARGIN + 34.0,
+        &format!("flow, to {:.0} l/s", run.peak_flow * 1000.0),
+        "text-anchor=\"end\" fill=\"#c0392b\"",
+    );
+    c.text(MARGIN, 24.0, &format!("{name} filling"), "font-size=\"14\"");
+    c.finish(&format!("{name} filling"))
+}

@@ -241,6 +241,9 @@ enum Command {
         /// write every day as CSV
         #[arg(long)]
         csv: bool,
+        /// chart the reservoirs through the season in this SVG file as well
+        #[arg(long)]
+        svg: Option<PathBuf>,
     },
     /// The leak past each lock, from how the pounds fell in a night's level log
     Leaks {
@@ -279,6 +282,9 @@ enum Command {
         /// a boat to check the pull on her ropes for: a kind, or length x beam x draught
         #[arg(long)]
         boat: Option<String>,
+        /// chart the one lock's fill in this SVG file as well
+        #[arg(long, requires = "lock")]
+        svg: Option<PathBuf>,
     },
 }
 
@@ -386,6 +392,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             daily,
             json,
             csv,
+            svg,
         } => {
             let text = std::fs::read_to_string(&weather)
                 .map_err(|e| Error::File(format!("{}: {e}", weather.display())))?;
@@ -395,6 +402,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 &text,
                 daily,
                 Form::of(json, csv),
+                svg.as_deref(),
             )
         }
         Command::Day {
@@ -468,6 +476,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             lock,
             every,
             boat,
+            svg,
         } => {
             let boat = match boat {
                 Some(b) => Some(crate::traffic::boat(&b, &b)?),
@@ -479,6 +488,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 lock.as_deref(),
                 every.max(1.0),
                 boat.as_ref(),
+                svg.as_deref(),
             )
         }
         Command::Gates {

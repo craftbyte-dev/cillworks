@@ -119,3 +119,26 @@ fn paddles_dropped_open_pull_too_hard() {
     assert!(r.out.contains("  ! Lock 1 pulls "), "{}", r.out);
     assert!(r.out.contains("on narrowboat's ropes, 1/"));
 }
+
+#[test]
+fn a_fill_charted() {
+    let path = flight_file("fill-svg.toml");
+    let svg = std::env::temp_dir().join(format!("cillworks-fill-{}.svg", std::process::id()));
+    let r = run(&[
+        "fill",
+        &path,
+        "--lock",
+        "Lock 1",
+        "--svg",
+        svg.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(std::fs::read_to_string(&svg)
+        .unwrap()
+        .contains("<title>Lock 1 filling</title>"));
+    // a chart wants one lock
+    assert_eq!(
+        run(&["fill", &path, "--svg", "x.svg"]).code,
+        cillworks::cli::USAGE
+    );
+}

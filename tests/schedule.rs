@@ -221,3 +221,70 @@ fn every_boat_leaves_a_trail() {
     assert_eq!(day.logs[0].trail[0].unit, 0);
     assert_eq!(day.logs[1].trail[0].unit, 2);
 }
+
+#[test]
+fn a_flight_with_opening_hours() {
+    let s = Settings {
+        start: Level::Full,
+        hours: Some((8.0 * 3600.0, 18.0 * 3600.0)),
+        ..Settings::default()
+    };
+    // early: she waits for the keeper
+    let early = schedule::run(
+        &flight(),
+        &[arrive("Lark", Direction::Down, 7.0 * 3600.0)],
+        s,
+    )
+    .unwrap();
+    assert!(
+        (early.logs[0].waited - 3600.0).abs() < 1e-6,
+        "{}",
+        early.logs[0].waited
+    );
+    // late: she waits for the morning
+    let late = schedule::run(
+        &flight(),
+        &[arrive("Owl", Direction::Down, 18.5 * 3600.0)],
+        s,
+    )
+    .unwrap();
+    let log = &late.logs[0];
+    assert!((log.trail[0].started - (86_400.0 + 8.0 * 3600.0)).abs() < 1e-6);
+    assert!(log.finished > 86_400.0);
+    // within the hours nothing changes
+    let day = schedule::run(
+        &flight(),
+        &[arrive("Day", Direction::Down, 10.0 * 3600.0)],
+        s,
+    )
+    .unwrap();
+    assert_eq!(day.logs[0].waited, 0.0);
+    let bad = Settings {
+        hours: Some((18.0 * 3600.0, 8.0 * 3600.0)),
+        ..s
+    };
+    assert!(schedule::run(&flight(), &[], bad)
+        .unwrap_err()
+        .to_string()
+        .contains("open before it closes"));
+}
+
+#[test]
+fn a_boat_already_in_the_flight_is_seen_through_after_closing() {
+    let s = Settings {
+        start: Level::Full,
+        hours: Some((8.0 * 3600.0, 18.0 * 3600.0)),
+        ..Settings::default()
+    };
+    // in at the top just before six, she is still worked down after it
+    let day = schedule::run(
+        &flight(),
+        &[arrive("Last", Direction::Down, 17.9 * 3600.0)],
+        s,
+    )
+    .unwrap();
+    let log = &day.logs[0];
+    assert_eq!(log.waited, 0.0);
+    assert!(log.trail[2].started > 18.0 * 3600.0);
+    assert!(log.finished < 86_400.0);
+}

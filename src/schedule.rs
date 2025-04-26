@@ -50,6 +50,9 @@ pub struct Settings {
     /// how far a pound may fall below top water level before the keeper runs water
     /// down to it from the top; None to leave the pounds to themselves
     pub make_up: Option<f64>,
+    /// the times of day, s after midnight, between which a boat may be started through
+    /// a lock; None for a flight open all hours
+    pub hours: Option<(f64, f64)>,
 }
 
 impl Default for Settings {
@@ -62,6 +65,7 @@ impl Default for Settings {
             hold: 0.0,
             start: Level::Empty,
             make_up: Some(0.15),
+            hours: None,
         }
     }
 }
@@ -182,6 +186,20 @@ impl Sim<'_> {
         Some((t, e))
     }
 
+    /// When the flight next opens, if it is shut at `t`.
+    fn closed_until(&self, t: f64) -> Option<f64> {
+        let (open, close) = self.settings.hours?;
+        let day = (t / 86_400.0).floor() * 86_400.0;
+        let tod = t - day;
+        if tod < open {
+            Some(day + open)
+        } else if tod >= close {
+            Some(day + 86_400.0 + open)
+        } else {
+            None
+        }
+    }
+
     fn route(&self, direction: Direction) -> Vec<usize> {
         match direction {
             Direction::Down => (0..self.units.len()).collect(),
@@ -211,8 +229,22 @@ impl Sim<'_> {
         if self.busy[unit] || self.queues[unit].is_empty() {
             return;
         }
+        // once the flight has shut no boat may start down it, but those already on their
+        // way are seen through
+        let closed = self.closed_until(t);
+        let queue: Vec<(usize, f64)> = self.queues[unit]
+            .iter()
+            .copied()
+            .filter(|&(b, _)| closed.is_none() || self.route(self.arrivals[b].direction)[0] != unit)
+            .collect();
+        if queue.is_empty() {
+            if let (Some(next), false) = (closed, self.holding[unit]) {
+                self.holding[unit] = true;
+                self.push(next, Event::Hold { unit });
+            }
+            return;
+        }
         self.holding[unit] = false;
-        let queue = self.queues[unit].clone();
         let pick = match self.settings.policy {
             Policy::FirstCome => 0,
             Policy::Ready => queue
@@ -313,6 +345,13 @@ impl Sim<'_> {
 pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<Day> {
     if !(settings.speed > 0.0 && settings.speed.is_finite()) {
         return Err(Error::Schedule("boats must move along the pounds".into()));
+    }
+    if let Some((open, close)) = settings.hours {
+        if !(0.0 <= open && open < close && close <= 86_400.0) {
+            return Err(Error::Schedule(
+                "the flight must open before it closes, within the day".into(),
+            ));
+        }
     }
     let works = Works::new(flight, settings.start)?;
     let levelling = flight

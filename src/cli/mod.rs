@@ -199,6 +199,9 @@ enum Command {
         /// leave the pounds to fall as they will
         #[arg(long)]
         no_make_up: bool,
+        /// the hours boats may be started through, such as 08:00-18:00
+        #[arg(long)]
+        hours: Option<String>,
         /// list every boat's day
         #[arg(long, conflicts_with = "json")]
         log: bool,
@@ -418,6 +421,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             start,
             make_up,
             no_make_up,
+            hours,
             log,
             json,
             csv,
@@ -440,6 +444,10 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 share,
                 hold: crate::units::parse(&hold, crate::units::Kind::Duration)?,
                 start: start.into(),
+                hours: match hours {
+                    Some(h) => Some(opening_hours(&h)?),
+                    None => None,
+                },
                 make_up: if no_make_up {
                     None
                 } else {
@@ -566,6 +574,19 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             },
         ),
     }
+}
+
+/// Reads "08:00-18:00" as the times of day a flight opens and closes.
+fn opening_hours(text: &str) -> Result<(f64, f64)> {
+    let fail = || Error::Schedule(format!("{text:?} is not opening hours such as 08:00-18:00"));
+    let (a, b) = text.split_once('-').ok_or_else(fail)?;
+    let open = crate::traffic::clock(a).ok_or_else(fail)?;
+    let close = if b.trim() == "24:00" {
+        86_400.0
+    } else {
+        crate::traffic::clock(b).ok_or_else(fail)?
+    };
+    Ok((open, close))
 }
 
 /// How a command writes what it found.

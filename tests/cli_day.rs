@@ -110,3 +110,31 @@ fn a_day_drawn() {
     let doc = std::fs::read_to_string(&svg).unwrap();
     assert_eq!(doc.matches("<polyline").count(), 8);
 }
+
+#[test]
+fn a_day_inside_opening_hours() {
+    let path = flight_file("day-hours.toml");
+    let arrivals = file(
+        "late.csv",
+        "time,name,boat,direction\n17:50,Late,narrowboat,down\n19:00,Later,narrowboat,down\n",
+    );
+    let r = run(&[
+        "day",
+        &path,
+        "--arrivals",
+        arrivals.to_str().unwrap(),
+        "--hours",
+        "08:00-18:00",
+        "--log",
+    ]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    // the second boat ties up for the night and clears the next day
+    let later = r.out.lines().find(|l| l.starts_with("Later")).unwrap();
+    assert!(later.contains("+1 "), "{later}");
+    for bad in ["8-18", "18:00-08:00", "08:00"] {
+        let r = run(&["day", &path, "--hours", bad]);
+        assert_eq!(r.code, FAILED, "{bad}");
+    }
+    let all_day = run(&["day", &path, "--boats", "4", "--hours", "00:00-24:00"]);
+    assert_eq!(all_day.code, OK, "{}", all_day.err);
+}

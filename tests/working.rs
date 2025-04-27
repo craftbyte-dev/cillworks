@@ -204,3 +204,19 @@ fn side_ponds_save_water_in_a_flight() {
     assert_eq!(w.pond_levels(0).len(), 2);
     assert!(w.pond_levels(1).is_empty());
 }
+
+#[test]
+fn leaking_gates_pass_water_down() {
+    let mut f = long_flight();
+    f.steps[0].lock.leak = cillworks::losses::Leak {
+        flow: 0.02,
+        head: 2.0,
+    };
+    let mut w = Works::new(&f, Level::Empty).unwrap();
+    let top = w.content(Body::Reach(0));
+    let went = w.leak(3600.0);
+    assert!((went[0] - 72.0).abs() < 0.5, "{went:?}");
+    assert_eq!(went[1], 0.0);
+    assert!((top - w.content(Body::Reach(0)) - went[0]).abs() < 1e-9);
+    assert!(w.leak(0.0).iter().all(|&v| v == 0.0));
+}

@@ -288,3 +288,26 @@ fn a_boat_already_in_the_flight_is_seen_through_after_closing() {
     assert!(log.trail[2].started > 18.0 * 3600.0);
     assert!(log.finished < 86_400.0);
 }
+
+#[test]
+fn the_gates_leak_through_the_day() {
+    let mut f = flight();
+    f.steps[1].lock.leak = cillworks::losses::Leak {
+        flow: 0.01,
+        head: 2.0,
+    };
+    let arrivals = [
+        arrive("Morning", Direction::Down, 0.0),
+        arrive("Evening", Direction::Down, 36_000.0),
+    ];
+    let s = Settings {
+        start: Level::Full,
+        ..Settings::default()
+    };
+    let day = schedule::run(&f, &arrivals, s).unwrap();
+    // ten hours and more at 10 l/s past lock 2 alone
+    assert!(day.leaked[1] > 360.0, "{:?}", day.leaked);
+    assert_eq!(day.leaked[0], 0.0);
+    let dry = schedule::run(&f, &arrivals, Settings { leaks: false, ..s }).unwrap();
+    assert!(dry.leaked.iter().all(|&v| v == 0.0));
+}

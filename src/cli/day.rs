@@ -82,6 +82,14 @@ pub(super) fn run(
         units::cubic_metres(day.from_top),
         crate::summit::per_boat(day.from_top, lockful, n)
     );
+    let leaked: f64 = day.leaked.iter().sum();
+    if leaked > 0.0 {
+        say!(
+            out,
+            "  leaked          {} past the gates",
+            units::cubic_metres(leaked)
+        );
+    }
     if day.run_down > 0.0 {
         say!(
             out,

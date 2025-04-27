@@ -30,6 +30,9 @@ fn a_made_up_summer_day() {
         .collect();
     assert_eq!(worked.len(), 5);
     assert!(worked.iter().all(|&w| (15..=30).contains(&w)), "{worked:?}");
+    // lock 1 leaks 6 l/s all day
+    let leaked = lines.iter().find(|l| l.starts_with("  leaked ")).unwrap();
+    assert!(leaked.ends_with("m3 past the gates"), "{leaked}");
     // the short pound needed water run down to it
     assert!(r.out.contains("  run down "), "{}", r.out);
     let left = run(&["day", &path, "--boats", "30", "--seed", "4", "--no-make-up"]);

@@ -53,6 +53,8 @@ pub struct Settings {
     /// the times of day, s after midnight, between which a boat may be started through
     /// a lock; None for a flight open all hours
     pub hours: Option<(f64, f64)>,
+    /// whether the gates leak as the day goes on
+    pub leaks: bool,
 }
 
 impl Default for Settings {
@@ -66,6 +68,7 @@ impl Default for Settings {
             start: Level::Empty,
             make_up: Some(0.15),
             hours: None,
+            leaks: true,
         }
     }
 }
@@ -116,6 +119,8 @@ pub struct Day {
     pub lowest: Vec<f64>,
     /// water the keeper ran down from the top to pounds that fell too far
     pub run_down: f64,
+    /// water that leaked past each lock
+    pub leaked: Vec<f64>,
     pub warnings: Vec<String>,
 }
 
@@ -383,6 +388,7 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
             spilt: vec![0.0; reaches],
             lowest: Vec::new(),
             run_down: 0.0,
+            leaked: vec![0.0; n],
             warnings: Vec::new(),
         },
     };
@@ -416,7 +422,14 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
             },
         );
     }
+    let mut clock = arrivals.iter().map(|a| a.at).fold(f64::INFINITY, f64::min);
     while let Some((t, e)) = sim.pop() {
+        if sim.settings.leaks && t > clock {
+            for (total, v) in sim.day.leaked.iter_mut().zip(sim.works.leak(t - clock)) {
+                *total += v;
+            }
+        }
+        clock = clock.max(t);
         match e {
             Event::Arrive { boat, unit } => {
                 sim.queues[unit].push((boat, t));

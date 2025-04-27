@@ -389,6 +389,29 @@ impl Works {
         turned
     }
 
+    /// Lets the gates leak for `seconds`: each lock, or the bottom lock of each
+    /// staircase, passes its gauged leak from the pound above to the pound below,
+    /// carried to the head between them. Returns the water that went by each lock.
+    pub fn leak(&mut self, seconds: f64) -> Vec<f64> {
+        let mut out = vec![0.0; self.flight.steps.len()];
+        if seconds <= 0.0 {
+            return out;
+        }
+        let mut r = 0;
+        for (i, step) in self.flight.steps.iter().enumerate() {
+            if step.below.is_none() {
+                continue;
+            }
+            let head = self.level(Body::Reach(r)) - self.level(Body::Reach(r + 1));
+            let v = (step.lock.leak.at(head.max(0.0)) * seconds).min(self.reaches[r]);
+            self.reaches[r] -= v;
+            self.reaches[r + 1] += v;
+            out[i] = v;
+            r += 1;
+        }
+        out
+    }
+
     /// The levels of a lock's side ponds, measured as its chamber is.
     pub fn pond_levels(&self, i: usize) -> &[f64] {
         &self.ponds[i]

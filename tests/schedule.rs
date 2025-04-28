@@ -311,3 +311,31 @@ fn the_gates_leak_through_the_day() {
     let dry = schedule::run(&f, &arrivals, Settings { leaks: false, ..s }).unwrap();
     assert!(dry.leaked.iter().all(|&v| v == 0.0));
 }
+
+#[test]
+fn a_back_pump_returns_water_to_the_top() {
+    let arrivals = [
+        arrive("Ada", Direction::Down, 0.0),
+        arrive("Bea", Direction::Down, 7200.0),
+    ];
+    let without = schedule::run(&flight(), &arrivals, Settings::default()).unwrap();
+    let with = schedule::run(
+        &flight(),
+        &arrivals,
+        Settings {
+            pump: 0.02,
+            ..Settings::default()
+        },
+    )
+    .unwrap();
+    // twenty litres a second over the two hours and more of the day
+    assert!(with.pumped > 0.02 * 7200.0, "{}", with.pumped);
+    assert!(
+        (without.from_top - with.from_top - with.pumped).abs() < 1.0,
+        "{} {} {}",
+        without.from_top,
+        with.from_top,
+        with.pumped
+    );
+    assert_eq!(without.pumped, 0.0);
+}

@@ -412,6 +412,16 @@ impl Works {
         out
     }
 
+    /// Pumps `flow` from the bottom pound back to the top for `seconds`, no more than
+    /// the bottom pound holds above its bed, and returns the water lifted.
+    pub fn pump(&mut self, flow: f64, seconds: f64) -> f64 {
+        let last = self.reaches.len() - 1;
+        let v = (flow.max(0.0) * seconds.max(0.0)).min(self.reaches[last]);
+        self.reaches[last] -= v;
+        self.reaches[0] += v;
+        v
+    }
+
     /// The levels of a lock's side ponds, measured as its chamber is.
     pub fn pond_levels(&self, i: usize) -> &[f64] {
         &self.ponds[i]

@@ -202,6 +202,9 @@ enum Command {
         /// the hours boats may be started through, such as 08:00-18:00
         #[arg(long)]
         hours: Option<String>,
+        /// a back pump lifting from the bottom pound to the top all day, such as 30l/s
+        #[arg(long)]
+        pump: Option<String>,
         /// list every boat's day
         #[arg(long, conflicts_with = "json")]
         log: bool,
@@ -422,6 +425,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             make_up,
             no_make_up,
             hours,
+            pump,
             log,
             json,
             csv,
@@ -444,6 +448,10 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 share,
                 hold: crate::units::parse(&hold, crate::units::Kind::Duration)?,
                 start: start.into(),
+                pump: match pump {
+                    Some(p) => crate::units::parse(&p, crate::units::Kind::Flow)?,
+                    None => 0.0,
+                },
                 hours: match hours {
                     Some(h) => Some(opening_hours(&h)?),
                     None => None,

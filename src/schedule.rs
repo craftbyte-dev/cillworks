@@ -55,6 +55,8 @@ pub struct Settings {
     pub hours: Option<(f64, f64)>,
     /// whether the gates leak as the day goes on
     pub leaks: bool,
+    /// a back pump lifting this flow from the bottom pound to the top all day, m3/s
+    pub pump: f64,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             make_up: Some(0.15),
             hours: None,
             leaks: true,
+            pump: 0.0,
         }
     }
 }
@@ -121,6 +124,8 @@ pub struct Day {
     pub run_down: f64,
     /// water that leaked past each lock
     pub leaked: Vec<f64>,
+    /// water the back pump lifted to the top
+    pub pumped: f64,
     pub warnings: Vec<String>,
 }
 
@@ -389,6 +394,7 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
             lowest: Vec::new(),
             run_down: 0.0,
             leaked: vec![0.0; n],
+            pumped: 0.0,
             warnings: Vec::new(),
         },
     };
@@ -428,6 +434,9 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
             for (total, v) in sim.day.leaked.iter_mut().zip(sim.works.leak(t - clock)) {
                 *total += v;
             }
+        }
+        if sim.settings.pump > 0.0 && t > clock {
+            sim.day.pumped += sim.works.pump(sim.settings.pump, t - clock);
         }
         clock = clock.max(t);
         match e {

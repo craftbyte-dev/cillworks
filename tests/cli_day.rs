@@ -141,3 +141,22 @@ fn a_day_inside_opening_hours() {
     let all_day = run(&["day", &path, "--boats", "4", "--hours", "00:00-24:00"]);
     assert_eq!(all_day.code, OK, "{}", all_day.err);
 }
+
+#[test]
+fn a_day_with_a_back_pump() {
+    let path = flight_file("day-pump.toml");
+    let r = run(&["day", &path, "--boats", "10", "--pump", "25 l/s"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let line = r
+        .out
+        .lines()
+        .find(|l| l.starts_with("  pumped back"))
+        .unwrap();
+    assert!(
+        line.contains("m3 to the top, ") && line.ends_with(" kWh"),
+        "{line}"
+    );
+    let r = run(&["day", &path, "--pump", "25 l"]);
+    assert_eq!(r.code, FAILED);
+    assert!(r.err.contains("is not a flow"));
+}

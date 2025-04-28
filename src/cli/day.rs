@@ -90,6 +90,22 @@ pub(super) fn run(
             units::cubic_metres(leaked)
         );
     }
+    if day.pumped > 0.0 {
+        // the main adds a tenth to the lift, and the set runs at two thirds
+        let pump = crate::summit::BackPump {
+            flow: settings.pump,
+            head: 1.1 * flight.fall(),
+            efficiency: 0.65,
+            hours: 0.0,
+        };
+        let hours = day.pumped / settings.pump / 3600.0;
+        say!(
+            out,
+            "  pumped back     {} to the top, {:.0} kWh",
+            units::cubic_metres(day.pumped),
+            pump.power() * hours
+        );
+    }
     if day.run_down > 0.0 {
         say!(
             out,

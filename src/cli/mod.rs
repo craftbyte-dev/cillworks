@@ -14,6 +14,7 @@ macro_rules! say {
     };
 }
 
+mod compare;
 mod day;
 mod draw;
 mod fill;
@@ -267,6 +268,23 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// The same day worked six ways: who goes first, and whether boats share
+    Compare {
+        /// the flight file
+        flight: PathBuf,
+        /// the boats that came, as CSV; a made up summer day when left out
+        #[arg(long)]
+        arrivals: Option<PathBuf>,
+        /// boats in a made up day
+        #[arg(long, default_value_t = 40)]
+        boats: usize,
+        /// of every hundred boats in a made up day, how many go down
+        #[arg(long, default_value_t = 50)]
+        down: u32,
+        /// the seed of a made up day
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -366,6 +384,16 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
+        Command::Compare {
+            flight,
+            arrivals,
+            boats,
+            down,
+            seed,
+        } => {
+            let arrivals = day_of(arrivals.as_deref(), boats, down, seed)?;
+            compare::run(out, &load(&flight)?, &arrivals, Default::default())
+        }
         Command::Draw { flight, output } => {
             draw::long_section(out, &load(&flight)?, output.as_deref())
         }
@@ -431,14 +459,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             csv,
             svg,
         } => {
-            let arrivals = match arrivals {
-                Some(path) => {
-                    let text = std::fs::read_to_string(&path)
-                        .map_err(|e| Error::File(format!("{}: {e}", path.display())))?;
-                    crate::traffic::parse(&text)?
-                }
-                None => crate::traffic::summer_day(boats, down.min(100), seed),
-            };
+            let arrivals = day_of(arrivals.as_deref(), boats, down, seed)?;
             let settings = crate::schedule::Settings {
                 speed,
                 policy: match policy {
@@ -581,6 +602,23 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 boat,
             },
         ),
+    }
+}
+
+/// The day's boats: from an arrivals file when one is named, or made up.
+fn day_of(
+    file: Option<&std::path::Path>,
+    boats: usize,
+    down: u32,
+    seed: u64,
+) -> Result<Vec<crate::schedule::Arrival>> {
+    match file {
+        Some(path) => {
+            let text = std::fs::read_to_string(path)
+                .map_err(|e| Error::File(format!("{}: {e}", path.display())))?;
+            crate::traffic::parse(&text)
+        }
+        None => Ok(crate::traffic::summer_day(boats, down.min(100), seed)),
     }
 }
 

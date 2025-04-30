@@ -14,6 +14,7 @@ macro_rules! say {
     };
 }
 
+mod check;
 mod compare;
 mod day;
 mod draw;
@@ -268,6 +269,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// A flight looked over before the season: short pounds, cills, leaks and paddles
+    Check {
+        /// the flight file
+        flight: PathBuf,
+        /// write what was found as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// The same day worked six ways: who goes first, and whether boats share
     Compare {
         /// the flight file
@@ -384,6 +393,7 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
+        Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
         Command::Compare {
             flight,
             arrivals,

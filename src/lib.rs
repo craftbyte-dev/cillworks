@@ -9,6 +9,7 @@
 
 pub mod boat;
 pub mod chamber;
+pub mod check;
 pub mod cli;
 pub mod error;
 pub mod filling;

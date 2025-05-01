@@ -25,6 +25,7 @@ mod leaks;
 mod lockful;
 mod pass;
 mod ponds;
+mod report;
 mod water;
 
 /// The exit codes every command uses.
@@ -294,6 +295,17 @@ enum Command {
         #[arg(long, default_value_t = 1)]
         seed: u64,
     },
+    /// The flight written up in Markdown: locks, pounds, findings, a day, the summit
+    Report {
+        /// the flight file
+        flight: PathBuf,
+        /// boats in the summer day written up
+        #[arg(long, default_value_t = 40)]
+        boats: usize,
+        /// the file to write; the report goes to the output when left out
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -394,6 +406,16 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Report {
+            flight,
+            boats,
+            output,
+        } => report::run(
+            out,
+            &crate::spec::load_file(&flight)?,
+            boats,
+            output.as_deref(),
+        ),
         Command::Compare {
             flight,
             arrivals,

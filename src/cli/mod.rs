@@ -23,6 +23,7 @@ mod gates;
 mod info;
 mod leaks;
 mod lockful;
+mod new;
 mod pass;
 mod ponds;
 mod report;
@@ -306,6 +307,37 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A flight file to start from
+    New {
+        /// the flight's name
+        #[arg(long, default_value = "New flight")]
+        name: String,
+        /// how many locks
+        #[arg(long, default_value_t = 6)]
+        locks: usize,
+        /// each lock's rise
+        #[arg(long, default_value = "2.2 m")]
+        rise: String,
+        /// the length of the pounds between
+        #[arg(long, default_value = "150 m")]
+        pound: String,
+        /// broad chambers, 14 ft wide, rather than narrow
+        #[arg(long)]
+        broad: bool,
+        /// make the bottom so many locks a staircase
+        #[arg(long, default_value_t = 0)]
+        staircase: usize,
+        /// add a summit and a reservoir to fill in
+        #[arg(long)]
+        summit: bool,
+    },
+    /// A quantity in another unit, such as convert "19000 gal" m3
+    Convert {
+        /// the quantity with its unit
+        value: String,
+        /// the unit to give it in
+        to: String,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -406,6 +438,27 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::New {
+            name,
+            locks,
+            rise,
+            pound,
+            broad,
+            staircase,
+            summit,
+        } => new::new(
+            out,
+            &new::NewArgs {
+                name,
+                locks,
+                rise,
+                pound,
+                broad,
+                staircase,
+                summit,
+            },
+        ),
+        Command::Convert { value, to } => new::convert(out, &value, &to),
         Command::Report {
             flight,
             boats,

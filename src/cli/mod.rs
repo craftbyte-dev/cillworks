@@ -27,6 +27,7 @@ mod new;
 mod pass;
 mod ponds;
 mod report;
+mod soundings;
 mod water;
 
 /// The exit codes every command uses.
@@ -338,6 +339,19 @@ enum Command {
         /// the unit to give it in
         to: String,
     },
+    /// The shoals in a dredging survey of the pounds, and the silt to lift
+    Soundings {
+        /// the flight file
+        flight: PathBuf,
+        /// the survey, CSV of pound, chainage and depth at top water level
+        survey: PathBuf,
+        /// the boat that must get through: a kind, or length x beam x draught
+        #[arg(long, default_value = "narrowboat")]
+        boat: String,
+        /// the depth to dredge to; her draught with room and a foot to spare when left out
+        #[arg(long)]
+        target: Option<String>,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -438,6 +452,16 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Soundings {
+            flight,
+            survey,
+            boat,
+            target,
+        } => {
+            let text = std::fs::read_to_string(&survey)
+                .map_err(|e| Error::File(format!("{}: {e}", survey.display())))?;
+            soundings::run(out, &load(&flight)?, &text, &boat, target.as_deref())
+        }
         Command::New {
             name,
             locks,

@@ -26,6 +26,7 @@ pub mod reservoir;
 pub mod schedule;
 pub mod season;
 pub mod sidepond;
+pub mod soundings;
 pub mod spec;
 pub mod summit;
 pub mod svg;

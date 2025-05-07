@@ -55,6 +55,18 @@ struct RawChamber {
     gate_paddles: Option<usize>,
     gate_paddle_outlet: Option<String>,
     gate_paddle_delay: Option<String>,
+    culvert: Option<RawCulvert>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawCulvert {
+    length: String,
+    width: String,
+    height: String,
+    #[serde(default)]
+    bends: usize,
+    rounded: Option<bool>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -253,6 +265,21 @@ fn paddles(lock: &mut Lock, c: &RawChamber, d: &RawChamber) -> Result<()> {
     } else if count != 2 {
         // the lock's own paddles share the same total opening among however many there are
         ground.area *= 2.0 / count.max(1) as f64;
+    }
+    if let Some(raw) = c.culvert.as_ref().or(d.culvert.as_ref()) {
+        let read = |t: &str, what: &str| required(&[&Some(t.to_string())], Kind::Length, n, what);
+        let mut cv = crate::culvert::Culvert::new(
+            read(&raw.length, "culvert length")?,
+            read(&raw.width, "culvert width")?,
+            read(&raw.height, "culvert height")?,
+            raw.bends,
+        );
+        if raw.rounded == Some(true) {
+            cv.entry = crate::culvert::ROUNDED_ENTRY;
+        }
+        cv.check()?;
+        ground.area = cv.area();
+        ground.cd = cv.coefficient();
     }
     if let Some(cd) = c.paddle_cd.or(d.paddle_cd) {
         ground.cd = cd;

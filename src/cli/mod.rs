@@ -16,6 +16,7 @@ macro_rules! say {
 
 mod check;
 mod compare;
+mod culvert;
 mod day;
 mod draw;
 mod fill;
@@ -352,6 +353,27 @@ enum Command {
         #[arg(long)]
         target: Option<String>,
     },
+    /// What a culvert's entry, length, bends, paddle and outfall cost it
+    Culvert {
+        /// along the culvert
+        #[arg(long)]
+        length: String,
+        /// across it
+        #[arg(long)]
+        width: String,
+        /// its height
+        #[arg(long)]
+        height: String,
+        /// right angled bends
+        #[arg(long, default_value_t = 0)]
+        bends: usize,
+        /// a rounded, bellmouthed entry
+        #[arg(long)]
+        rounded: bool,
+        /// the head across it, for the flow it passes
+        #[arg(long, default_value = "2 m")]
+        head: String,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -452,6 +474,24 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Culvert {
+            length,
+            width,
+            height,
+            bends,
+            rounded,
+            head,
+        } => culvert::run(
+            out,
+            &culvert::Args {
+                length,
+                width,
+                height,
+                bends,
+                rounded,
+                head,
+            },
+        ),
         Command::Soundings {
             flight,
             survey,

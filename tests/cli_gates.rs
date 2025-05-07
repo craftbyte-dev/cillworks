@@ -67,3 +67,38 @@ fn winding_a_paddle() {
     assert_eq!(r.code, FAILED);
     assert!(r.err.starts_with("cillworks: paddle gear: "), "{}", r.err);
 }
+
+#[test]
+fn a_culverts_losses() {
+    let r = run(&[
+        "culvert", "--length", "8m", "--width", "0.6m", "--height", "0.6m", "--bends", "1",
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(
+        r.out
+            .starts_with("A culvert 8.00 m long, 0.60 m by 0.60 m, with 1 bend\n"),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("  friction            0.40\n"), "{}", r.out);
+    assert!(r.out.contains("Coefficient 0."), "{}", r.out);
+    let rounded = run(&[
+        "culvert",
+        "--length",
+        "8m",
+        "--width",
+        "0.6m",
+        "--height",
+        "0.6m",
+        "--rounded",
+    ]);
+    assert!(
+        rounded.out.contains("  entry               0.10\n"),
+        "{}",
+        rounded.out
+    );
+    assert_eq!(
+        run(&["culvert", "--length", "0m", "--width", "0.6m", "--height", "0.6m"]).code,
+        FAILED
+    );
+}

@@ -11,6 +11,7 @@ pub mod boat;
 pub mod chamber;
 pub mod check;
 pub mod cli;
+pub mod culvert;
 pub mod error;
 pub mod filling;
 pub mod flight;

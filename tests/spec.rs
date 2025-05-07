@@ -174,3 +174,24 @@ fn paddles_as_the_file_says() {
         "{err}"
     );
 }
+
+#[test]
+fn a_culvert_sets_the_ground_paddles() {
+    let text = WHARF.replace(
+        "[pound]",
+        "culvert = { length = \"8 m\", width = \"0.5 m\", height = \"0.5 m\", bends = 1 }\n\n[pound]",
+    );
+    let f = spec::parse(&text).unwrap();
+    let p = &f.steps[0].lock.top_paddles[0];
+    assert!((p.area - 0.25).abs() < 1e-12);
+    let c = cillworks::culvert::Culvert::new(8.0, 0.5, 0.5, 1);
+    assert!((p.cd - c.coefficient()).abs() < 1e-12);
+    let bad = WHARF.replace(
+        "[pound]",
+        "culvert = { length = \"8 m\", width = \"wide\", height = \"0.5 m\" }\n\n[pound]",
+    );
+    assert!(spec::parse(&bad)
+        .unwrap_err()
+        .to_string()
+        .contains("culvert width"));
+}

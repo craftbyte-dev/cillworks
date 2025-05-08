@@ -1,0 +1,78 @@
+# Hollins Edge: eight narrow locks climbing out of the valley to a summit fed by
+# Greave Clough reservoir, with a staircase pair at the foot.
+
+name = "Hollins Edge flight"
+
+[chamber]
+length = "74 ft"
+width = "7 ft 6 in"
+cill = "2 ft 6 in"
+depth = "4 ft 6 in"
+winding = "25 s"
+
+[pound]
+bed = "16 ft"
+depth = "4 ft"
+batter = 1.5
+
+[top]
+name = "Summit pound"
+length = "6.4 km"
+level = "157.4 m"
+
+[[lock]]
+name = "Lock 8"
+leak = "7 l/s"
+below = { name = "Top pound", length = "420 m", level = "155.2 m" }
+
+[[lock]]
+name = "Lock 7"
+below = { name = "Wharf pound", length = "260 m", level = "153.0 m", extra = "600 m2" }
+
+[[lock]]
+name = "Lock 6"
+leak = "3 l/s"
+below = { name = "Cottage pound", length = "70 m", level = "150.8 m" }
+
+[[lock]]
+name = "Lock 5"
+below = { name = "Long pound", length = "1.1 km", level = "148.6 m" }
+
+[[lock]]
+name = "Lock 4"
+below = { name = "Mill pound", length = "180 m", level = "146.4 m" }
+
+[[lock]]
+name = "Lock 3"
+below = { name = "Bridge pound", length = "95 m", level = "144.2 m" }
+
+[[lock]]
+name = "Staircase top"
+
+[[lock]]
+name = "Staircase foot"
+below = { name = "Valley canal", length = "9 km", level = "139.8 m" }
+
+[summit]
+boats = 46
+shares = [0.55, 0.45]
+per_boat = 0.7
+lining = "puddled clay"
+streams = "6 l/s"
+
+[[summit.end]]
+name = "Moorside top lock"
+lockful = "108 m3"
+rise = "2.1 m"
+leak = "4 l/s"
+
+[[reservoir]]
+name = "Greave Clough"
+curve = [["212 m", "0 m3"], ["216 m", "180000 m3"], ["220 m", "520000 m3"], ["223 m", "860000 m3"]]
+draw_off = "213 m"
+catchment = "4.6 km2"
+runoff = 0.45
+compensation = "8 l/s"
+feeder = "0.18 m3/s"
+feeder_loss = 0.12
+full = 0.95

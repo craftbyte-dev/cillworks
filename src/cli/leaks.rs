@@ -7,6 +7,16 @@ use crate::gauges;
 use crate::losses;
 use crate::units::{self, Kind};
 
+/// A fall in mm an hour to a tenth, a nought never signed.
+fn mm_an_hour(fall: f64) -> f64 {
+    let v = fall * 3_600_000.0;
+    if (v * 10.0).round() == 0.0 {
+        0.0
+    } else {
+        v
+    }
+}
+
 fn lps(v: f64) -> String {
     let v = if (v * 10_000.0).round() == 0.0 {
         0.0
@@ -66,7 +76,7 @@ pub(super) fn run(
             out,
             "{} {:>5.1} mm/h {:>9} {:>9}",
             cell(&e.locks, 30),
-            e.fall * 3_600_000.0,
+            mm_an_hour(e.fall),
             lps(e.leak),
             e.readings
         );

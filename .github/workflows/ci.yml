@@ -1,0 +1,117 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_BACKTRACE: 1
+
+jobs:
+  lint:
+    name: rustfmt and clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - name: unit tests belong in tests/
+        run: |
+          if grep -rn '#\[cfg(test)\]' src; then exit 1; fi
+
+  test:
+    name: tests on ${{ matrix.os }} rust ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-latest]
+        rust: [1.84.1]
+        include:
+          - os: ubuntu-24.04
+            rust: 1.85.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+      - run: cargo build --locked --all-targets
+      - run: cargo test --locked --no-fail-fast
+
+  coverage:
+    name: coverage
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - run: cargo llvm-cov --locked --summary-only --fail-under-lines 90
+
+  examples:
+    name: the examples through the command line
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+      - run: cargo build --locked --release
+      - name: every example, every command it is written for
+        # 0 is a flight in order and 3 one with something to look at; anything else fails
+        run: |
+          cw=./target/release/cillworks
+          expect() {
+            want=$1; shift
+            set +e; "$@" > /dev/null; got=$?; set -e
+            if [ "$got" -ne "$want" ]; then echo "exit $got from $*, wanted $want"; exit 1; fi
+          }
+          mkdir -p drawings
+          expect 0 $cw info examples/hollins-edge.toml
+          expect 3 $cw check examples/hollins-edge.toml
+          expect 0 $cw pass examples/marrowby-rise.toml --direction up --boat widebeam
+          expect 3 $cw day examples/hollins-edge.toml --arrivals examples/june-saturday.csv --hours 08:00-19:00 --svg drawings/june-saturday.svg
+          expect 0 $cw summit examples/hollins-edge.toml
+          expect 0 $cw season examples/hollins-edge.toml examples/july-weather.csv --svg drawings/july.svg
+          expect 3 $cw leaks examples/hollins-edge.toml examples/night-levels.csv
+          expect 3 $cw soundings examples/hollins-edge.toml examples/dredging-survey.csv
+          expect 0 $cw fill examples/marrowby-rise.toml --lock "Rise 3" --svg drawings/rise-3.svg
+          for f in examples/*.toml; do
+            name=$(basename "$f" .toml)
+            $cw draw "$f" --output "drawings/$name.svg"
+            $cw report "$f" --output "drawings/$name.md"
+          done
+      - name: the calculators
+        run: |
+          cw=./target/release/cillworks
+          $cw lockful --length 72ft --width "7ft 6in" --rise 7ft --boat narrowboat
+          $cw ponds --length 22m --width 4.4m --rise 3m --count 4
+          $cw gates --width 4.27m --high 3.6m --low 1.2m
+          $cw paddle --width 0.45m --height 0.45m --head 2.4m --ratio 4
+          $cw culvert --length 8m --width 0.6m --height 0.6m --bends 1
+          $cw convert "19000 gal" m3
+          $cw new --locks 5 --staircase 2 --summit > new.toml
+          $cw info new.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drawings
+          path: drawings/

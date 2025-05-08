@@ -1,0 +1,51 @@
+# Marrowby Rise: six broad locks with two side ponds each, the pounds between them short
+# and widened into basins.
+
+name = "Marrowby Rise"
+
+[chamber]
+length = "76 ft"
+width = "14 ft 3 in"
+cill = "3 ft"
+depth = "5 ft"
+culvert = { length = "7 m", width = "0.55 m", height = "0.55 m", bends = 1 }
+winding = "60 s"
+
+[pound]
+bed = "22 ft"
+depth = "4 ft 6 in"
+
+[top]
+name = "Upper level"
+length = "12 km"
+level = "88.6 m"
+
+[[lock]]
+name = "Rise 6"
+ponds = 2
+below = { name = "Basin 5", length = "110 m", level = "85.8 m", extra = "900 m2" }
+
+[[lock]]
+name = "Rise 5"
+ponds = 2
+below = { name = "Basin 4", length = "110 m", level = "83.0 m", extra = "900 m2" }
+
+[[lock]]
+name = "Rise 4"
+ponds = 2
+below = { name = "Basin 3", length = "110 m", level = "80.2 m", extra = "900 m2" }
+
+[[lock]]
+name = "Rise 3"
+ponds = 2
+below = { name = "Basin 2", length = "110 m", level = "77.4 m", extra = "900 m2" }
+
+[[lock]]
+name = "Rise 2"
+ponds = 2
+below = { name = "Basin 1", length = "110 m", level = "74.6 m", extra = "900 m2" }
+
+[[lock]]
+name = "Rise 1"
+ponds = 2
+below = { name = "Lower level", length = "15 km", level = "71.8 m" }

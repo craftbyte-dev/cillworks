@@ -5,7 +5,7 @@ use crate::boat::Boat;
 use crate::chamber::{Batter, Chamber};
 use crate::error::{Error, Result};
 use crate::passage::{pass, Direction, Leave, Level};
-use crate::units::{self, Kind, GALLON};
+use crate::units::{self, Kind, Style, GALLON};
 use std::io::Write;
 
 pub(super) struct Args {
@@ -17,7 +17,7 @@ pub(super) struct Args {
     pub boat: Option<String>,
 }
 
-pub(super) fn run(out: &mut dyn Write, a: &Args) -> Result<i32> {
+pub(super) fn run(out: &mut dyn Write, a: &Args, style: Style) -> Result<i32> {
     let mut c = Chamber::new(
         "chamber",
         units::parse(&a.length, Kind::Length)?,
@@ -32,13 +32,16 @@ pub(super) fn run(out: &mut dyn Write, a: &Args) -> Result<i32> {
     }
     c.check()?;
     let l = c.lockful();
+    let gallons = match style {
+        Style::Metric => format!(" ({:.0} gallons)", l / GALLON),
+        Style::Imperial => String::new(),
+    };
     say!(
         out,
-        "A lockful is {} ({:.0} gallons), {:.1} m2 of water rising {}",
-        units::cubic_metres(l),
-        l / GALLON,
+        "A lockful is {}{gallons}, {:.1} m2 of water rising {}",
+        style.volume(l),
         c.mean_area(),
-        units::metres(c.rise)
+        style.length(c.rise)
     );
     if let Some(kind) = &a.boat {
         let boat = Boat::of_kind(kind)
@@ -48,7 +51,7 @@ pub(super) fn run(out: &mut dyn Write, a: &Args) -> Result<i32> {
             out,
             "A {} displaces {} and draws from the pound above:",
             boat.name,
-            units::cubic_metres(d)
+            style.volume(d)
         );
         for (direction, way) in [(Direction::Up, "up"), (Direction::Down, "down")] {
             for (found, how) in [
@@ -57,14 +60,14 @@ pub(super) fn run(out: &mut dyn Write, a: &Args) -> Result<i32> {
             ] {
                 let x = pass(&c, direction, found, d, Leave::AsFound);
                 let above = if x.upper <= 0.0 {
-                    format!("takes {} from above", units::cubic_metres(-x.upper))
+                    format!("takes {} from above", style.volume(-x.upper))
                 } else {
-                    format!("gives {} back above", units::cubic_metres(x.upper))
+                    format!("gives {} back above", style.volume(x.upper))
                 };
                 say!(
                     out,
                     "  going {way:<4} with the lock {how:<11}: {above}, {} to the pound below",
-                    units::cubic_metres(x.lower)
+                    style.volume(x.lower)
                 );
             }
         }

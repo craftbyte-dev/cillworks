@@ -134,3 +134,17 @@ fn forces() {
     assert_eq!(units::force(249.6), "250 N");
     assert_eq!(units::force(127_100.0), "127.1 kN");
 }
+
+#[test]
+fn imperial_style() {
+    use cillworks::units::Style;
+    assert_eq!(units::feet_inches(2.1844), "7 ft 2 in");
+    assert_eq!(units::feet_inches(0.3048 * 74.0), "74 ft");
+    assert_eq!(units::feet_inches(0.15), "6 in");
+    assert_eq!(units::feet_inches(-0.4572), "-1 ft 6 in");
+    assert_eq!(units::feet_inches(-0.001), "0 in");
+    assert_eq!(Style::Imperial.volume(107.0), "23500 gal");
+    assert_eq!(Style::Metric.volume(107.0), "107 m3");
+    assert_eq!(Style::default().length(2.0), "2.00 m");
+    assert_eq!(Style::Imperial.length(2.0), "6 ft 7 in");
+}

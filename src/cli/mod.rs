@@ -47,6 +47,9 @@ pub const FINDINGS: i32 = 3;
     about = "Water, time and forces for canal lock flights"
 )]
 struct Cli {
+    /// write lengths in feet and inches and volumes in gallons where a report allows
+    #[arg(long, global = true)]
+    imperial: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -457,7 +460,12 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             return code;
         }
     };
-    match dispatch(cli.command, out) {
+    let style = if cli.imperial {
+        crate::units::Style::Imperial
+    } else {
+        crate::units::Style::Metric
+    };
+    match dispatch(cli.command, out, style) {
         Ok(code) => code,
         Err(e) => {
             let _ = writeln!(err, "cillworks: {e}");
@@ -470,9 +478,9 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
     crate::spec::load(path)
 }
 
-fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
+fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -> Result<i32> {
     match command {
-        Command::Info { flight, json } => info::run(out, &load(&flight)?, json),
+        Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
         Command::Culvert {
             length,
@@ -651,11 +659,14 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         } => pass::run(
             out,
             &load(&flight)?,
-            &boat,
-            direction.into(),
-            start.into(),
-            careless,
-            json,
+            &pass::Args {
+                boat: &boat,
+                direction: direction.into(),
+                start: start.into(),
+                careless,
+                json,
+                style,
+            },
         ),
         Command::Fill {
             flight,
@@ -750,6 +761,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 batter,
                 boat,
             },
+            style,
         ),
     }
 }

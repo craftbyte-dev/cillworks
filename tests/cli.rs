@@ -144,3 +144,45 @@ fn a_turf_sided_lockful() {
         r.err
     );
 }
+
+#[test]
+fn feet_and_gallons() {
+    let r = run(&[
+        "lockful",
+        "--length",
+        "72ft",
+        "--width",
+        "7ft 6in",
+        "--rise",
+        "7ft",
+        "--imperial",
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(
+        r.out
+            .starts_with("A lockful is 23500 gal, 50.2 m2 of water rising 7 ft"),
+        "{}",
+        r.out
+    );
+    let path = flight_file("info-imperial.toml");
+    let r = run(&["--imperial", "info", &path]);
+    assert!(
+        r.out
+            .starts_with("Test flight: 5 locks falling 36 ft 1 in over 0.7 km"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out
+            .contains("Lockfuls together 124800 gal; the largest 25000 gal"),
+        "{}",
+        r.out
+    );
+    let r = run(&["pass", &path, "--direction", "down", "--imperial"]);
+    assert!(
+        r.out
+            .contains("Summit                   4 ft       4 ft      0 gal"),
+        "{}",
+        r.out
+    );
+}

@@ -228,3 +228,43 @@ pub fn force(v: f64) -> String {
 pub fn tonnes(v: f64) -> String {
     format!("{:.1} t", tidy(v / 1000.0, 1))
 }
+
+/// How a report writes its quantities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Style {
+    /// metres and cubic metres
+    #[default]
+    Metric,
+    /// feet and inches, and imperial gallons
+    Imperial,
+}
+
+impl Style {
+    /// A length, to the centimetre or the inch.
+    pub fn length(self, v: f64) -> String {
+        match self {
+            Style::Metric => metres(v),
+            Style::Imperial => feet_inches(v),
+        }
+    }
+
+    /// A volume, to the cubic metre or the hundred gallons.
+    pub fn volume(self, v: f64) -> String {
+        match self {
+            Style::Metric => cubic_metres(v),
+            Style::Imperial => format!("{:.0} gal", tidy((v / GALLON / 100.0).round() * 100.0, 0)),
+        }
+    }
+}
+
+/// A length in feet and whole inches, "7 ft 2 in", or inches alone under a foot.
+pub fn feet_inches(v: f64) -> String {
+    let inches = (v.abs() / 0.0254).round() as i64;
+    let sign = if v < 0.0 && inches > 0 { "-" } else { "" };
+    let (ft, inch) = (inches / 12, inches % 12);
+    match (ft, inch) {
+        (0, i) => format!("{sign}{i} in"),
+        (f, 0) => format!("{sign}{f} ft"),
+        (f, i) => format!("{sign}{f} ft {i} in"),
+    }
+}

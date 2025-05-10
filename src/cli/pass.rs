@@ -5,19 +5,29 @@ use crate::error::Result;
 use crate::flight::Flight;
 use crate::passage::{Direction, Level};
 use crate::traffic;
-use crate::units;
+use crate::units::Style;
 use crate::working::Works;
 use std::io::Write;
 
-pub(super) fn run(
-    out: &mut dyn Write,
-    flight: &Flight,
-    boat: &str,
-    direction: Direction,
-    start: Level,
-    careless: bool,
-    json: bool,
-) -> Result<i32> {
+/// What the pass command was asked.
+pub(super) struct Args<'a> {
+    pub boat: &'a str,
+    pub direction: Direction,
+    pub start: Level,
+    pub careless: bool,
+    pub json: bool,
+    pub style: Style,
+}
+
+pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32> {
+    let Args {
+        boat,
+        direction,
+        start,
+        careless,
+        json,
+        style,
+    } = *a;
     let boat = traffic::boat(boat, boat)?;
     let mut works = Works::new(flight, start)?;
     let before = works.depths();
@@ -49,20 +59,12 @@ pub(super) fn run(
         p.turned,
         flight.steps.len()
     );
-    say!(
-        out,
-        "  from the top pound    {}",
-        units::cubic_metres(p.from_top)
-    );
-    say!(
-        out,
-        "  to the bottom pound   {}",
-        units::cubic_metres(p.to_bottom)
-    );
+    say!(out, "  from the top pound    {}", style.volume(p.from_top));
+    say!(out, "  to the bottom pound   {}", style.volume(p.to_bottom));
     say!(out, "");
     say!(
         out,
-        "{} {:>8} {:>8} {:>8}",
+        "{} {:>10} {:>10} {:>10}",
         cell("pound", 18),
         "before",
         "lowest",
@@ -71,11 +73,11 @@ pub(super) fn run(
     for (r, reach) in flight.reaches().iter().enumerate() {
         say!(
             out,
-            "{} {:>8} {:>8} {:>8}",
+            "{} {:>10} {:>10} {:>10}",
             cell(&reach.pound.name, 18),
-            units::metres(before[r]),
-            units::metres(p.lowest[r]),
-            units::cubic_metres(p.spilt[r])
+            style.length(before[r]),
+            style.length(p.lowest[r]),
+            style.volume(p.spilt[r])
         );
     }
     let mut first = true;

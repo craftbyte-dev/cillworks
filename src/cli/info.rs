@@ -3,10 +3,10 @@
 use super::{cell, OK};
 use crate::error::Result;
 use crate::flight::Flight;
-use crate::units;
+use crate::units::Style;
 use std::io::Write;
 
-pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool) -> Result<i32> {
+pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool, style: Style) -> Result<i32> {
     if json {
         super::emit(
             out,
@@ -21,7 +21,7 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool) -> Result<i3
         "{}: {} locks falling {} over {:.1} km",
         flight.name,
         flight.steps.len(),
-        units::metres(flight.fall()),
+        style.length(flight.fall()),
         length / 1000.0
     );
     say!(out, "");
@@ -54,7 +54,7 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool) -> Result<i3
             c.length,
             c.width,
             c.rise,
-            units::cubic_metres(c.lockful()),
+            style.volume(c.lockful()),
             below,
             ponds
         );
@@ -68,8 +68,8 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool) -> Result<i3
     say!(
         out,
         "Lockfuls together {}; the largest {}",
-        units::cubic_metres(flight.lockfuls()),
-        units::cubic_metres(flight.largest_lockful())
+        style.volume(flight.lockfuls()),
+        style.volume(flight.largest_lockful())
     );
     Ok(OK)
 }

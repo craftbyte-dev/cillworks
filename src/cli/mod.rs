@@ -377,6 +377,11 @@ enum Command {
         #[arg(long, default_value = "2 m")]
         head: String,
     },
+    /// What a calculation rests on: lockful, ponds, filling, ropes, gates, pounds and more
+    Explain {
+        /// the topic; every topic is listed when left out
+        topic: Option<String>,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -482,6 +487,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Explain { topic } => explain(out, topic.as_deref()),
         Command::Culvert {
             length,
             width,
@@ -763,6 +769,30 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             },
             style,
         ),
+    }
+}
+
+fn explain(out: &mut dyn Write, topic: Option<&str>) -> Result<i32> {
+    use crate::topics::{find, wrap, TOPICS};
+    match topic {
+        None => {
+            for t in TOPICS {
+                say!(out, "{:<12} {}", t.name, t.summary);
+            }
+            Ok(OK)
+        }
+        Some(name) => {
+            let t = find(name).ok_or_else(|| {
+                let names: Vec<&str> = TOPICS.iter().map(|t| t.name).collect();
+                Error::File(format!("no topic {name:?}; there are {}", names.join(", ")))
+            })?;
+            say!(
+                out, "{}: {}
+", t.name, t.summary
+            );
+            emit(out, &wrap(t.body, 78))?;
+            Ok(OK)
+        }
     }
 }
 

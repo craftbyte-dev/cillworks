@@ -2,10 +2,12 @@
 //! an exit code, so tests drive it as a user would.
 
 use crate::error::{Error, Result};
-use crate::passage::{Direction, Level};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Parser, Subcommand};
 use std::io::Write;
 use std::path::PathBuf;
+
+pub(crate) use shared::{cell, emit, Form};
+use shared::{day_of, opening_hours, read_text, Pick, Stand, Way};
 
 /// Writes a line to the output, a broken pipe an error like any other.
 macro_rules! say {
@@ -28,6 +30,7 @@ mod new;
 mod pass;
 mod ponds;
 mod report;
+mod shared;
 mod soundings;
 mod water;
 
@@ -409,47 +412,6 @@ enum Command {
     },
 }
 
-/// Which way a boat goes, on the command line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum Way {
-    Up,
-    Down,
-}
-
-impl From<Way> for Direction {
-    fn from(w: Way) -> Direction {
-        match w {
-            Way::Up => Direction::Up,
-            Way::Down => Direction::Down,
-        }
-    }
-}
-
-/// How chambers stand, on the command line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum Stand {
-    Full,
-    Empty,
-}
-
-impl From<Stand> for Level {
-    fn from(s: Stand) -> Level {
-        match s {
-            Stand::Full => Level::Full,
-            Stand::Empty => Level::Empty,
-        }
-    }
-}
-
-/// How the keeper picks the next boat, on the command line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum Pick {
-    /// the boat that has waited longest
-    First,
-    /// a boat the lock is set for, before one it is not
-    Ready,
-}
-
 /// Runs the command line on its arguments, the program's name first.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let cli = match Cli::try_parse_from(args) {
@@ -512,8 +474,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             boat,
             target,
         } => {
-            let text = std::fs::read_to_string(&survey)
-                .map_err(|e| Error::File(format!("{}: {e}", survey.display())))?;
+            let text = read_text(&survey)?;
             soundings::run(out, &load(&flight)?, &text, &boat, target.as_deref())
         }
         Command::New {
@@ -567,8 +528,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             limit,
             json,
         } => {
-            let text = std::fs::read_to_string(&log)
-                .map_err(|e| Error::File(format!("{}: {e}", log.display())))?;
+            let text = read_text(&log)?;
             leaks::run(out, &load(&flight)?, &text, &lining, &limit, json)
         }
         Command::Summit {
@@ -591,8 +551,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             csv,
             svg,
         } => {
-            let text = std::fs::read_to_string(&weather)
-                .map_err(|e| Error::File(format!("{}: {e}", weather.display())))?;
+            let text = read_text(&weather)?;
             water::run_season(
                 out,
                 &crate::spec::load_file(&flight)?,
@@ -794,63 +753,4 @@ fn explain(out: &mut dyn Write, topic: Option<&str>) -> Result<i32> {
             Ok(OK)
         }
     }
-}
-
-/// The day's boats: from an arrivals file when one is named, or made up.
-fn day_of(
-    file: Option<&std::path::Path>,
-    boats: usize,
-    down: u32,
-    seed: u64,
-) -> Result<Vec<crate::schedule::Arrival>> {
-    match file {
-        Some(path) => {
-            let text = std::fs::read_to_string(path)
-                .map_err(|e| Error::File(format!("{}: {e}", path.display())))?;
-            crate::traffic::parse(&text)
-        }
-        None => Ok(crate::traffic::summer_day(boats, down.min(100), seed)),
-    }
-}
-
-/// Reads "08:00-18:00" as the times of day a flight opens and closes.
-fn opening_hours(text: &str) -> Result<(f64, f64)> {
-    let fail = || Error::Schedule(format!("{text:?} is not opening hours such as 08:00-18:00"));
-    let (a, b) = text.split_once('-').ok_or_else(fail)?;
-    let open = crate::traffic::clock(a).ok_or_else(fail)?;
-    let close = if b.trim() == "24:00" {
-        86_400.0
-    } else {
-        crate::traffic::clock(b).ok_or_else(fail)?
-    };
-    Ok((open, close))
-}
-
-/// How a command writes what it found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Form {
-    Text,
-    Json,
-    Csv,
-}
-
-impl Form {
-    fn of(json: bool, csv: bool) -> Form {
-        match (json, csv) {
-            (true, _) => Form::Json,
-            (_, true) => Form::Csv,
-            _ => Form::Text,
-        }
-    }
-}
-
-/// Writes text as it is, a broken pipe an error like any other.
-pub(crate) fn emit(out: &mut dyn Write, text: &str) -> Result<()> {
-    write!(out, "{text}").map_err(|e| Error::Io(e.to_string()))
-}
-
-/// Pads or cuts text to a width, for the columns of a table.
-pub(crate) fn cell(text: &str, width: usize) -> String {
-    let t: String = text.chars().take(width).collect();
-    format!("{t:<width$}")
 }

@@ -33,6 +33,7 @@ mod report;
 mod shared;
 mod soundings;
 mod water;
+mod yields;
 
 /// The exit codes every command uses.
 pub const OK: i32 = 0;
@@ -385,6 +386,13 @@ enum Command {
         /// the topic; every topic is listed when left out
         topic: Option<String>,
     },
+    /// What the summit's water bears: boats a day through a season, and storage needed
+    Yield {
+        /// the flight file, with its [summit] and reservoirs
+        flight: PathBuf,
+        /// the weather file
+        weather: PathBuf,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -449,6 +457,11 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Yield { flight, weather } => yields::run(
+            out,
+            &crate::spec::load_file(&flight)?,
+            &read_text(&weather)?,
+        ),
         Command::Explain { topic } => explain(out, topic.as_deref()),
         Command::Culvert {
             length,

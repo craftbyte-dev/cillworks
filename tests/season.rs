@@ -144,3 +144,40 @@ fn seasons_that_cannot_be_worked() {
     assert!(season::run(&summit(), &[], &[], &dry(1), &plan()).is_err());
     assert!(season::run(&summit(), &[reservoir()], &[], &dry(1), &plan()).is_err());
 }
+
+#[test]
+fn the_sequent_peak() {
+    // a dry spell of three days wanting 10 each with 2 coming in, then rain
+    let inflows = [2.0, 2.0, 2.0, 30.0, 2.0];
+    let demands = [10.0, 10.0, 10.0, 10.0, 10.0];
+    assert_eq!(season::sequent_peak(&inflows, &demands), 24.0);
+    assert_eq!(season::sequent_peak(&[5.0; 4], &[3.0; 4]), 0.0);
+    assert_eq!(season::sequent_peak(&[], &[]), 0.0);
+}
+
+#[test]
+fn the_boats_a_season_will_bear() {
+    let s = summit();
+    let r = vec![reservoir()];
+    let boats = season::sustainable(&s, &r, &[800_000.0], &dry(90), &plan()).unwrap();
+    // the leaks, seepage and evaporation take some 2000 m3 a day of the 2900 the tarn
+    // can spare above three fifths over ninety dry days, leaving room for ten boats
+    assert!((5.0..=20.0).contains(&boats), "{boats}");
+    // a boat more and the first restriction comes in; the found number holds
+    let check = |n: f64| {
+        let p = Plan {
+            boats: n,
+            restrictions: Vec::new(),
+            ..plan()
+        };
+        season::run(&s, &r, &[800_000.0], &dry(90), &p)
+            .unwrap()
+            .iter()
+            .all(|d| d.stored >= 0.6)
+    };
+    assert!(check(boats));
+    assert!(!check(boats + 2.0));
+    // a longer drought bears fewer
+    let longer = season::sustainable(&s, &r, &[800_000.0], &dry(150), &plan()).unwrap();
+    assert!(longer < boats);
+}

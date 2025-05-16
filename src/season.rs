@@ -227,3 +227,71 @@ pub fn tally(days: &[Day]) -> Vec<(String, usize)> {
     }
     out
 }
+
+/// The storage needed to meet a run of demands from a run of inflows without running
+/// dry, by the sequent peak method: the greatest deficit built up over any dry spell.
+pub fn sequent_peak(inflows: &[f64], demands: &[f64]) -> f64 {
+    let mut deficit: f64 = 0.0;
+    let mut worst: f64 = 0.0;
+    for (q, d) in inflows.iter().zip(demands) {
+        deficit = (deficit + d - q).max(0.0);
+        worst = worst.max(deficit);
+    }
+    worst
+}
+
+/// The most boats a day the summit could take through a season, every day alike, without
+/// the reservoirs falling to the first restriction. Found by halving, to a boat.
+pub fn sustainable(
+    summit: &Summit,
+    reservoirs: &[Reservoir],
+    start: &[f64],
+    weather: &[Weather],
+    plan: &Plan,
+) -> Result<f64> {
+    let first = plan
+        .restrictions
+        .iter()
+        .map(|r| r.below)
+        .fold(0.0, f64::max);
+    let even: Vec<Weather> = weather
+        .iter()
+        .map(|w| Weather {
+            boats: None,
+            ..w.clone()
+        })
+        .collect();
+    // a plan with no restrictions, so the storage falls as the boats ask
+    let free = |boats: f64| Plan {
+        boats,
+        restrictions: Vec::new(),
+        summit_draw: f64::INFINITY,
+        ..plan.clone()
+    };
+    let holds = |boats: f64| -> Result<bool> {
+        let days = run(summit, reservoirs, start, &even, &free(boats))?;
+        Ok(days
+            .iter()
+            .all(|d| d.stored >= first && d.summit_down < 1e-6))
+    };
+    if !holds(0.0)? {
+        return Ok(0.0);
+    }
+    let (mut lo, mut hi) = (0.0, 50.0);
+    while holds(hi)? {
+        lo = hi;
+        hi *= 2.0;
+        if hi > 1e5 {
+            return Ok(hi);
+        }
+    }
+    while hi - lo > 1.0 {
+        let mid = 0.5 * (lo + hi);
+        if holds(mid)? {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(lo.floor())
+}

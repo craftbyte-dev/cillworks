@@ -126,3 +126,31 @@ fn a_season_charted() {
         .unwrap()
         .contains("the reservoirs through the season"));
 }
+
+#[test]
+fn what_the_summit_bears() {
+    let path = water_file("yield.toml");
+    let mut weather = String::from("day,rain,evaporation,boats\n");
+    for d in 1..=60 {
+        weather.push_str(&format!(
+            "d{d:02},{},4,60\n",
+            if d % 10 == 0 { 8 } else { 0 }
+        ));
+    }
+    let w = file("yield.csv", &weather);
+    let r = run(&["yield", &path, w.to_str().unwrap()]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    assert!(
+        r.out
+            .starts_with("Through 60 days at Test flight, the summit bears "),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("boats a day before the first restriction"));
+    assert!(
+        r.out
+            .contains("of storage; the reservoirs hold 460000 m3 usable"),
+        "{}",
+        r.out
+    );
+}

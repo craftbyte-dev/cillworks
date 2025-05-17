@@ -11,6 +11,10 @@ use crate::units::GRAVITY;
 pub const SHORT_POUND: f64 = 0.15;
 /// A leak worth mending, m3/s.
 pub const LEAKY: f64 = 0.005;
+/// The least height a pound's bank should stand over its top water level, m.
+pub const FREEBOARD: f64 = 0.15;
+/// The fastest a chamber should rise, m/s, before it is rough on a small boat.
+pub const RISE_RATE: f64 = 1.0 / 60.0;
 
 /// Something worth looking at in a flight, and where.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -50,6 +54,15 @@ pub fn flight(flight: &Flight) -> Result<Vec<Finding>> {
         if p.depth + rise > p.bank {
             note(&p.name, format!("a lockful let into it stands {:.2} m over its bank before the weir can take it", p.depth + rise - p.bank));
         }
+        if p.bank - p.depth < FREEBOARD {
+            note(
+                &p.name,
+                format!(
+                    "its bank stands only {:.0} mm over top water level",
+                    (p.bank - p.depth) * 1000.0
+                ),
+            );
+        }
         if p.weir.is_none() {
             note(
                 &p.name,
@@ -79,9 +92,41 @@ pub fn flight(flight: &Flight) -> Result<Vec<Finding>> {
         for w in &fill.warnings {
             note(name, w.clone());
         }
+        if fill.peak_rate > RISE_RATE {
+            note(
+                name,
+                format!(
+                    "rises {:.1} m a minute at its fastest, rough on a small boat",
+                    fill.peak_rate * 60.0
+                ),
+            );
+        }
         let pull = filling::hawser(c, &fill, nb.mass());
         if pull > HAWSER_LIMIT * nb.mass() * GRAVITY {
             note(name, format!("filling pulls a narrowboat's ropes with {:.0} N, more than 1/{:.0} of her weight", pull, 1.0 / HAWSER_LIMIT));
+        }
+    }
+    // the bywash round each lock must carry what the lock above sends when it empties
+    for (i, step) in flight.steps.iter().enumerate() {
+        let Some(below) = &step.below else { continue };
+        let p = &below.pound;
+        let Some(weir) = p.weir else { continue };
+        if i + 1 >= flight.steps.len() || weir.crest >= p.bank {
+            continue;
+        }
+        let lock = &step.lock;
+        let empty = filling::empty(&lock.chamber, &lock.bottom_paddles, times.within, 0.5)?;
+        let carries = p.spill(p.bank);
+        if carries < empty.peak_flow {
+            out.push(Finding {
+                at: p.name.clone(),
+                what: format!(
+                    "its bywash carries {:.0} l/s with the water at the bank, under the {:.0} l/s {} sends emptying",
+                    carries * 1000.0,
+                    empty.peak_flow * 1000.0,
+                    lock.name()
+                ),
+            });
         }
     }
     Ok(out)

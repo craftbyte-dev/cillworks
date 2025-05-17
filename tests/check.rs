@@ -65,3 +65,63 @@ fn cills_banks_paddles_and_ropes() {
     let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
     assert_eq!(v.as_array().unwrap().len(), found.len());
 }
+
+#[test]
+fn a_fast_fill_and_a_small_bywash() {
+    let text = common::FLIGHT
+        .replace("[pound]", "paddle_area = \"0.4 m2\"\n\n[pound]")
+        .replace(
+            "length = \"300 m\", level",
+            "length = \"300 m\", weir = \"0.4 m\", level",
+        );
+    let f = spec::parse(&text).unwrap();
+    let found = check::flight(&f).unwrap();
+    assert!(
+        found
+            .iter()
+            .any(|x| x.at == "Lock 2" && x.what.contains(" m a minute at its fastest")),
+        "{found:?}"
+    );
+    let bywash = found
+        .iter()
+        .find(|x| x.at == "Pound 1" && x.what.starts_with("its bywash carries"))
+        .unwrap();
+    assert!(
+        bywash.what.ends_with("Lock 1 sends emptying"),
+        "{}",
+        bywash.what
+    );
+    // the test flight's own paddles and weirs are gentle enough
+    let plain = check::flight(&spec::parse(common::FLIGHT).unwrap()).unwrap();
+    assert!(
+        !plain
+            .iter()
+            .any(|x| x.what.contains("a minute") || x.what.contains("bywash carries")),
+        "{plain:?}"
+    );
+}
+
+#[test]
+fn a_low_bank() {
+    let text = common::FLIGHT.replace(
+        "length = \"250 m\", level",
+        "length = \"250 m\", bank = \"3 in\", level",
+    );
+    let f = spec::parse(&text).unwrap();
+    let found = check::flight(&f).unwrap();
+    let low: Vec<_> = found.iter().filter(|x| x.at == "Pound 3").collect();
+    assert!(
+        low.iter()
+            .any(|x| x.what == "its bank stands only 76 mm over top water level"),
+        "{low:?}"
+    );
+    // and the report says so too
+    let path = file("check-bank.toml", &text);
+    let r = run(&["check", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("  Pound 3: its bank stands only 76 mm"),
+        "{}",
+        r.out
+    );
+    assert_eq!(check::FREEBOARD, 0.15);
+}

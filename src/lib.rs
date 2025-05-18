@@ -12,6 +12,7 @@ pub mod chamber;
 pub mod check;
 pub mod cli;
 pub mod culvert;
+pub mod demand;
 pub mod error;
 pub mod filling;
 pub mod flight;

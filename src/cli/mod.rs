@@ -20,6 +20,7 @@ mod check;
 mod compare;
 mod culvert;
 mod day;
+mod demand;
 mod draw;
 mod fill;
 mod gates;
@@ -393,6 +394,13 @@ enum Command {
         /// the weather file
         weather: PathBuf,
     },
+    /// The summit's water month by month through a year of boats
+    Demand {
+        /// the flight file, with its [summit]
+        flight: PathBuf,
+        /// the boats by month, CSV of month and boats
+        months: PathBuf,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -457,6 +465,9 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Demand { flight, months } => {
+            demand::run(out, &crate::spec::load_file(&flight)?, &read_text(&months)?)
+        }
         Command::Yield { flight, weather } => yields::run(
             out,
             &crate::spec::load_file(&flight)?,

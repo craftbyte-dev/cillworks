@@ -50,51 +50,93 @@ impl Kind {
     /// The factor that takes a unit into the base unit. Megalitres are written "Ml" or
     /// "ML" and are matched before the text is lowered, so a millilitre is never meant.
     fn factor(self, unit: &str) -> Option<f64> {
-        const DAY: f64 = 86_400.0;
-        let f = match (self, unit) {
-            (Kind::Length, "" | "m") => 1.0,
-            (Kind::Length, "mm") => 0.001,
-            (Kind::Length, "cm") => 0.01,
-            (Kind::Length, "km") => 1000.0,
-            (Kind::Length, "ft" | "'") => 0.3048,
-            (Kind::Length, "in" | "\"") => 0.0254,
-            (Kind::Length, "yd") => 0.9144,
-            (Kind::Length, "mi" | "mile" | "miles") => 1609.344,
-            (Kind::Area, "" | "m2") => 1.0,
-            (Kind::Area, "ha") => 10_000.0,
-            (Kind::Area, "km2") => 1.0e6,
-            (Kind::Area, "ft2") => 0.3048 * 0.3048,
-            (Kind::Area, "acre" | "acres") => 4_046.856_422_4,
-            (Kind::Volume, "" | "m3") => 1.0,
-            (Kind::Volume, "l") => 0.001,
-            (Kind::Volume, "megalitre" | "megalitres") => 1000.0,
-            (Kind::Volume, "gal") => GALLON,
-            (Kind::Volume, "ft3") => 0.3048 * 0.3048 * 0.3048,
-            (Kind::Flow, "" | "m3/s" | "cumec") => 1.0,
-            (Kind::Flow, "l/s") => 0.001,
-            (Kind::Flow, "m3/h") => 1.0 / 3600.0,
-            (Kind::Flow, "m3/d") => 1.0 / DAY,
-            (Kind::Flow, "megalitre/d") => 1000.0 / DAY,
-            (Kind::Flow, "ft3/s" | "cusec") => 0.3048 * 0.3048 * 0.3048,
-            (Kind::Flow, "gal/min") => GALLON / 60.0,
-            (Kind::Flow, "gal/d") => GALLON / DAY,
-            (Kind::Duration, "" | "s") => 1.0,
-            (Kind::Duration, "min") => 60.0,
-            (Kind::Duration, "h") => 3600.0,
-            (Kind::Duration, "d" | "day" | "days") => DAY,
-            (Kind::Mass, "" | "kg") => 1.0,
-            (Kind::Mass, "t" | "tonne" | "tonnes") => 1000.0,
-            (Kind::Mass, "ton" | "tons") => 1_016.046_908_8,
-            (Kind::Mass, "lb") => 0.453_592_37,
-            (Kind::Force, "" | "n") => 1.0,
-            (Kind::Force, "kn") => 1000.0,
-            (Kind::Force, "kgf") => GRAVITY,
-            (Kind::Force, "lbf") => 0.453_592_37 * GRAVITY,
-            _ => return None,
-        };
-        Some(f)
+        if unit.is_empty() {
+            return Some(1.0);
+        }
+        UNITS
+            .iter()
+            .find(|u| u.kind == self && u.spellings.contains(&unit))
+            .map(|u| u.factor)
+    }
+
+    /// The units a quantity of this kind may be written in, as a reader would write
+    /// them, the base unit first.
+    pub fn units(self) -> Vec<&'static str> {
+        UNITS
+            .iter()
+            .filter(|u| u.kind == self)
+            .map(|u| u.shown)
+            .collect()
     }
 }
+
+/// A unit: the kind it measures, how it is shown, the spellings read for it once the
+/// text is lowered, and its factor to the base unit.
+struct Unit {
+    kind: Kind,
+    shown: &'static str,
+    spellings: &'static [&'static str],
+    factor: f64,
+}
+
+const DAY: f64 = 86_400.0;
+const FOOT: f64 = 0.3048;
+
+const fn unit(
+    kind: Kind,
+    shown: &'static str,
+    spellings: &'static [&'static str],
+    factor: f64,
+) -> Unit {
+    Unit {
+        kind,
+        shown,
+        spellings,
+        factor,
+    }
+}
+
+/// Every unit read, the base unit of each kind first.
+const UNITS: &[Unit] = &[
+    unit(Kind::Length, "m", &["m"], 1.0),
+    unit(Kind::Length, "mm", &["mm"], 0.001),
+    unit(Kind::Length, "cm", &["cm"], 0.01),
+    unit(Kind::Length, "km", &["km"], 1000.0),
+    unit(Kind::Length, "ft", &["ft", "'"], FOOT),
+    unit(Kind::Length, "in", &["in", "\""], 0.0254),
+    unit(Kind::Length, "yd", &["yd"], 0.9144),
+    unit(Kind::Length, "mile", &["mi", "mile", "miles"], 1609.344),
+    unit(Kind::Area, "m2", &["m2"], 1.0),
+    unit(Kind::Area, "ha", &["ha"], 10_000.0),
+    unit(Kind::Area, "km2", &["km2"], 1.0e6),
+    unit(Kind::Area, "ft2", &["ft2"], FOOT * FOOT),
+    unit(Kind::Area, "acre", &["acre", "acres"], 4_046.856_422_4),
+    unit(Kind::Volume, "m3", &["m3"], 1.0),
+    unit(Kind::Volume, "l", &["l"], 0.001),
+    unit(Kind::Volume, "Ml", &["megalitre", "megalitres"], 1000.0),
+    unit(Kind::Volume, "gal", &["gal"], GALLON),
+    unit(Kind::Volume, "ft3", &["ft3"], FOOT * FOOT * FOOT),
+    unit(Kind::Flow, "m3/s", &["m3/s", "cumec"], 1.0),
+    unit(Kind::Flow, "l/s", &["l/s"], 0.001),
+    unit(Kind::Flow, "m3/h", &["m3/h"], 1.0 / 3600.0),
+    unit(Kind::Flow, "m3/d", &["m3/d"], 1.0 / DAY),
+    unit(Kind::Flow, "Ml/d", &["megalitre/d"], 1000.0 / DAY),
+    unit(Kind::Flow, "ft3/s", &["ft3/s", "cusec"], FOOT * FOOT * FOOT),
+    unit(Kind::Flow, "gal/min", &["gal/min"], GALLON / 60.0),
+    unit(Kind::Flow, "gal/d", &["gal/d"], GALLON / DAY),
+    unit(Kind::Duration, "s", &["s"], 1.0),
+    unit(Kind::Duration, "min", &["min"], 60.0),
+    unit(Kind::Duration, "h", &["h"], 3600.0),
+    unit(Kind::Duration, "d", &["d", "day", "days"], DAY),
+    unit(Kind::Mass, "kg", &["kg"], 1.0),
+    unit(Kind::Mass, "t", &["t", "tonne", "tonnes"], 1000.0),
+    unit(Kind::Mass, "ton", &["ton", "tons"], 1_016.046_908_8),
+    unit(Kind::Mass, "lb", &["lb"], 0.453_592_37),
+    unit(Kind::Force, "N", &["n"], 1.0),
+    unit(Kind::Force, "kN", &["kn"], 1000.0),
+    unit(Kind::Force, "kgf", &["kgf"], GRAVITY),
+    unit(Kind::Force, "lbf", &["lbf"], 0.453_592_37 * GRAVITY),
+];
 
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

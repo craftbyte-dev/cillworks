@@ -118,7 +118,10 @@ fn errors_come_back_as_the_crate_error() {
             kind: Kind::Length
         }
     );
-    assert_eq!(err.to_string(), "\"6 furlongs\" is not a length");
+    assert_eq!(
+        err.to_string(),
+        "\"6 furlongs\" is not a length; write it in m, mm, cm, km, ft, in, yd, mile"
+    );
 }
 
 #[test]
@@ -147,4 +150,35 @@ fn imperial_style() {
     assert_eq!(Style::Metric.volume(107.0), "107 m3");
     assert_eq!(Style::default().length(2.0), "2.00 m");
     assert_eq!(Style::Imperial.length(2.0), "6 ft 7 in");
+}
+
+#[test]
+fn every_kind_lists_its_units_and_reads_each() {
+    for kind in [
+        Kind::Length,
+        Kind::Area,
+        Kind::Volume,
+        Kind::Flow,
+        Kind::Duration,
+        Kind::Mass,
+        Kind::Force,
+    ] {
+        let shown = kind.units();
+        assert!(!shown.is_empty(), "{kind}");
+        // the base unit is first and reads as one
+        assert!(
+            close(units::parse(&format!("1 {}", shown[0]), kind).unwrap(), 1.0),
+            "{kind}"
+        );
+        for u in shown {
+            assert!(units::parse(&format!("2 {u}"), kind).is_ok(), "{kind} {u}");
+        }
+    }
+    let err = units::parse("6 bananas", Kind::Flow)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.ends_with("write it in m3/s, l/s, m3/h, m3/d, Ml/d, ft3/s, gal/min, gal/d"),
+        "{err}"
+    );
 }

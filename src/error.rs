@@ -7,7 +7,7 @@ use crate::units::Kind;
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Error {
     /// a quantity that could not be read
-    #[error("{text:?} is not a {kind}")]
+    #[error("{text:?} is not a {kind}; write it in {}", kind.units().join(", "))]
     Unit { text: String, kind: Kind },
     /// a chamber that cannot be used
     #[error("chamber {0}")]

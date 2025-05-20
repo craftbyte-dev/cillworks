@@ -113,27 +113,19 @@ pub(super) fn new(out: &mut dyn Write, a: &NewArgs) -> Result<i32> {
     Ok(OK)
 }
 
-/// The units each kind can be written in, base first.
-const UNITS: [(Kind, &[&str]); 7] = [
-    (
-        Kind::Length,
-        &["m", "mm", "cm", "km", "ft", "in", "yd", "mile"],
-    ),
-    (Kind::Area, &["m2", "ha", "km2", "ft2", "acre"]),
-    (Kind::Volume, &["m3", "l", "Ml", "gal", "ft3"]),
-    (
-        Kind::Flow,
-        &["m3/s", "l/s", "m3/h", "Ml/d", "ft3/s", "gal/min"],
-    ),
-    (Kind::Duration, &["s", "min", "h", "d"]),
-    (Kind::Mass, &["kg", "t", "ton", "lb"]),
-    (Kind::Force, &["N", "kN", "kgf", "lbf"]),
-];
-
 pub(super) fn convert(out: &mut dyn Write, value: &str, to: &str) -> Result<i32> {
-    let (kind, base) = UNITS
+    let kinds = [
+        Kind::Length,
+        Kind::Area,
+        Kind::Volume,
+        Kind::Flow,
+        Kind::Duration,
+        Kind::Mass,
+        Kind::Force,
+    ];
+    let (kind, base) = kinds
         .iter()
-        .find_map(|(k, _)| units::parse(value, *k).ok().map(|v| (*k, v)))
+        .find_map(|k| units::parse(value, *k).ok().map(|v| (*k, v)))
         .filter(|_| value.trim().parse::<f64>().is_err())
         .ok_or_else(|| Error::Unit {
             text: value.to_string(),

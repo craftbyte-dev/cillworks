@@ -16,6 +16,7 @@ macro_rules! say {
     };
 }
 
+mod boats;
 mod check;
 mod compare;
 mod culvert;
@@ -401,6 +402,11 @@ enum Command {
         /// the boats by month, CSV of month and boats
         months: PathBuf,
     },
+    /// The kinds of boat known, and which of a flight's locks each fits
+    Boats {
+        /// a flight file to fit them to
+        flight: Option<PathBuf>,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -465,6 +471,13 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Boats { flight } => {
+            let flight = match flight {
+                Some(p) => Some(load(&p)?),
+                None => None,
+            };
+            boats::run(out, flight.as_ref(), style)
+        }
         Command::Demand { flight, months } => {
             demand::run(out, &crate::spec::load_file(&flight)?, &read_text(&months)?)
         }

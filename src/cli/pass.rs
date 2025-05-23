@@ -17,6 +17,7 @@ pub(super) struct Args<'a> {
     pub careless: bool,
     pub json: bool,
     pub style: Style,
+    pub locks: bool,
 }
 
 pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32> {
@@ -27,6 +28,7 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32>
         careless,
         json,
         style,
+        locks,
     } = *a;
     let boat = traffic::boat(boat, boat)?;
     let mut works = Works::new(flight, start)?;
@@ -79,6 +81,27 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32>
             style.length(p.lowest[r]),
             style.volume(p.spilt[r])
         );
+    }
+    if locks {
+        say!(out, "");
+        say!(
+            out,
+            "{} {:>7} {:>12} {:>12}",
+            cell("lock", 18),
+            "turned",
+            "from above",
+            "to below"
+        );
+        for m in &p.locks {
+            say!(
+                out,
+                "{} {:>7} {:>12} {:>12}",
+                cell(&m.lock, 18),
+                if m.turned { "yes" } else { "" },
+                style.volume(m.from_above),
+                style.volume(m.to_below)
+            );
+        }
     }
     let mut first = true;
     for (i, lock) in flight.locks().enumerate() {

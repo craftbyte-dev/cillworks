@@ -45,6 +45,19 @@ pub struct Passage {
     pub spilt: Vec<f64>,
     /// pounds that fell under her keel or rose over the bank
     pub warnings: Vec<String>,
+    /// lock by lock, in the order she worked them
+    pub locks: Vec<LockMove>,
+}
+
+/// What one lock did as a boat went through it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LockMove {
+    pub lock: String,
+    pub turned: bool,
+    /// content the body above gave, negative when it gained
+    pub from_above: f64,
+    /// content the body below gained
+    pub to_below: f64,
 }
 
 /// The water in a flight.
@@ -484,8 +497,18 @@ impl Works {
             Direction::Down => (0..n).collect(),
             Direction::Up => (0..n).rev().collect(),
         };
+        let mut locks = Vec::new();
         for i in order {
-            turned += usize::from(self.work(i, direction, careful, &mut warnings));
+            let (up, down) = (self.above(i), self.below(i));
+            let (a0, b0) = (self.content(up), self.content(down));
+            let t = self.work(i, direction, careful, &mut warnings);
+            turned += usize::from(t);
+            locks.push(LockMove {
+                lock: self.flight.steps[i].lock.name().to_string(),
+                turned: t,
+                from_above: a0 - self.content(up),
+                to_below: self.content(down) - b0,
+            });
             for (low, now) in lowest.iter_mut().zip(self.depths()) {
                 *low = low.min(now);
             }
@@ -514,6 +537,7 @@ impl Works {
             lowest,
             spilt,
             warnings,
+            locks,
         }
     }
 }

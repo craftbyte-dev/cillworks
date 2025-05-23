@@ -121,3 +121,44 @@ fn a_flight_with_no_ponds_lists_none() {
     let r = run(&["pass", path.to_str().unwrap(), "--direction", "down"]);
     assert!(!r.out.contains("side ponds"), "{}", r.out);
 }
+
+#[test]
+fn lock_by_lock() {
+    let path = flight_file("pass-locks.toml");
+    let r = run(&[
+        "pass",
+        &path,
+        "--direction",
+        "up",
+        "--start",
+        "full",
+        "--locks",
+    ]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    let head = r
+        .out
+        .lines()
+        .position(|l| l.starts_with("lock ") && l.contains("turned"))
+        .unwrap();
+    let rows: Vec<&str> = r.out.lines().skip(head + 1).take(5).collect();
+    // she worked them bottom first, turning every one that stood full against her
+    assert!(rows[0].starts_with("Staircase bottom"), "{rows:?}");
+    assert!(rows[4].starts_with("Lock 1 "), "{rows:?}");
+    assert!(rows[4].contains(" yes "), "{rows:?}");
+    // lock 1 takes a lockful from the summit to fill for her
+    assert!(rows[4].contains("113 m3"), "{rows:?}");
+}
+
+#[test]
+fn every_lock_is_listed_in_a_passage() {
+    use cillworks::passage::{Direction, Level};
+    let f = cillworks::spec::parse(common::FLIGHT).unwrap();
+    let mut w = cillworks::working::Works::new(&f, Level::Empty).unwrap();
+    let p = w.pass(
+        &cillworks::boat::Boat::of_kind("narrowboat").unwrap(),
+        Direction::Down,
+    );
+    assert_eq!(p.locks.len(), 5);
+    assert_eq!(p.locks[0].lock, "Lock 1");
+    assert_eq!(p.locks.iter().filter(|m| m.turned).count(), p.turned);
+}

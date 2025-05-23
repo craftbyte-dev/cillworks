@@ -176,6 +176,9 @@ enum Command {
         /// write what she did as JSON
         #[arg(long)]
         json: bool,
+        /// list what each lock did
+        #[arg(long)]
+        locks: bool,
     },
     /// A day of boats through the flight: waits, turns, water and the pounds
     Day {
@@ -658,6 +661,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             start,
             careless,
             json,
+            locks,
         } => pass::run(
             out,
             &load(&flight)?,
@@ -668,6 +672,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
                 careless,
                 json,
                 style,
+                locks,
             },
         ),
         Command::Fill {

@@ -147,3 +147,28 @@ fn drawing_the_flight() {
     assert_eq!(r.code, cillworks::cli::FAILED);
     assert!(r.err.contains("writing: /no/such/dir/x.svg"), "{}", r.err);
 }
+
+#[test]
+fn compare_soundings_and_a_fill_as_data() {
+    let path = flight_file("data-more.toml");
+    let r = run(&["compare", &path, "--boats", "8", "--json"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let v = parse(&r.out);
+    assert_eq!(v.as_array().unwrap().len(), 6);
+    assert_eq!(v[0]["way"], "first come, no sharing");
+    let survey = common::file(
+        "data-survey.csv",
+        "pound,chainage,depth\nShort pound,10 m,0.9 m\n",
+    );
+    let r = run(&["soundings", &path, survey.to_str().unwrap(), "--json"]);
+    assert_eq!(r.code, FINDINGS);
+    let v = parse(&r.out);
+    assert_eq!(v[0]["pound"], "Short pound");
+    assert_eq!(v[0]["from_m"], 10.0);
+    let r = run(&["fill", &path, "--lock", "Lock 2", "--csv"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert_eq!(lines[0], "t_s,level_m,flow_m3_per_s");
+    assert!(lines[1].starts_with("0.0,0.0000,"), "{}", lines[1]);
+    assert!(lines.len() > 400);
+}

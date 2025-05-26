@@ -16,6 +16,7 @@ pub(super) fn run(
     every: f64,
     boat: Option<&Boat>,
     svg: Option<&std::path::Path>,
+    csv: bool,
 ) -> Result<i32> {
     let times = Times::default();
     let mut heavy = 0;
@@ -79,6 +80,24 @@ pub(super) fn run(
                     Error::Flight(format!("{}: there is no lock called {name:?}", flight.name))
                 })?;
             let f = filling::fill(&l.chamber, &l.top_paddles, times.within, 0.5)?;
+            if csv {
+                let rows: Vec<Vec<String>> = f
+                    .samples
+                    .iter()
+                    .map(|x| {
+                        vec![
+                            format!("{:.1}", x.t),
+                            format!("{:.4}", x.level),
+                            format!("{:.5}", x.flow),
+                        ]
+                    })
+                    .collect();
+                super::emit(
+                    out,
+                    &crate::report::csv(&["t_s", "level_m", "flow_m3_per_s"], &rows),
+                )?;
+                return Ok(OK);
+            }
             if let Some(path) = svg {
                 let doc = crate::svg::fill_chart(l.name(), &f, l.chamber.rise);
                 std::fs::write(path, doc)

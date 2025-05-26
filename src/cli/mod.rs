@@ -309,6 +309,9 @@ enum Command {
         /// the seed of a made up day
         #[arg(long, default_value_t = 1)]
         seed: u64,
+        /// write the six days as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// The flight written up in Markdown: locks, pounds, findings, a day, the summit
     Report {
@@ -364,6 +367,9 @@ enum Command {
         /// the depth to dredge to; her draught with room and a foot to spare when left out
         #[arg(long)]
         target: Option<String>,
+        /// write the shoals as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// What a culvert's entry, length, bends, paddle and outfall cost it
     Culvert {
@@ -434,6 +440,9 @@ enum Command {
         /// chart the one lock's fill in this SVG file as well
         #[arg(long, requires = "lock")]
         svg: Option<PathBuf>,
+        /// write the one lock's fill as CSV, a line every half second
+        #[arg(long, requires = "lock")]
+        csv: bool,
     },
 }
 
@@ -513,9 +522,10 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             survey,
             boat,
             target,
+            json,
         } => {
             let text = read_text(&survey)?;
-            soundings::run(out, &load(&flight)?, &text, &boat, target.as_deref())
+            soundings::run(out, &load(&flight)?, &text, &boat, target.as_deref(), json)
         }
         Command::New {
             name,
@@ -554,9 +564,10 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             boats,
             down,
             seed,
+            json,
         } => {
             let arrivals = day_of(arrivals.as_deref(), boats, down, seed)?;
-            compare::run(out, &load(&flight)?, &arrivals, Default::default())
+            compare::run(out, &load(&flight)?, &arrivals, Default::default(), json)
         }
         Command::Draw { flight, output } => {
             draw::long_section(out, &load(&flight)?, output.as_deref())
@@ -681,6 +692,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             every,
             boat,
             svg,
+            csv,
         } => {
             let boat = match boat {
                 Some(b) => Some(crate::traffic::boat(&b, &b)?),
@@ -693,6 +705,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
                 every.max(1.0),
                 boat.as_ref(),
                 svg.as_deref(),
+                csv,
             )
         }
         Command::Gates {

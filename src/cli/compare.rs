@@ -33,12 +33,38 @@ pub(super) fn ways(base: Settings) -> Vec<(String, Settings)> {
     out
 }
 
+/// One way's day, as a row of the table or a JSON record.
+#[derive(Debug, Clone, serde::Serialize)]
+pub(super) struct Row {
+    pub way: String,
+    pub mean_wait_s: f64,
+    pub last_s: f64,
+    pub turned: usize,
+    pub from_top_m3: f64,
+}
+
 pub(super) fn run(
     out: &mut dyn Write,
     flight: &Flight,
     arrivals: &[Arrival],
     base: Settings,
+    json: bool,
 ) -> Result<i32> {
+    let mut rows = Vec::new();
+    for (way, settings) in ways(base) {
+        let day = schedule::run(flight, arrivals, settings)?;
+        rows.push(Row {
+            way,
+            mean_wait_s: day.mean_wait(),
+            last_s: day.last(),
+            turned: day.turned.iter().sum(),
+            from_top_m3: day.from_top,
+        });
+    }
+    if json {
+        super::emit(out, &crate::report::json(&rows))?;
+        return Ok(OK);
+    }
     say!(
         out,
         "{} boats at {}, worked six ways",
@@ -55,29 +81,27 @@ pub(super) fn run(
         "turned",
         "from top"
     );
-    let mut best: Option<(f64, String)> = None;
-    for (name, settings) in ways(base) {
-        let day = schedule::run(flight, arrivals, settings)?;
-        let turned: usize = day.turned.iter().sum();
+    for r in &rows {
         say!(
             out,
             "{:<40} {:>14} {:>9} {:>7} {:>10}",
-            name,
-            units::minutes(day.mean_wait()),
-            crate::traffic::time_of_day(day.last()),
-            turned,
-            units::cubic_metres(day.from_top)
+            r.way,
+            units::minutes(r.mean_wait_s),
+            crate::traffic::time_of_day(r.last_s),
+            r.turned,
+            units::cubic_metres(r.from_top_m3)
         );
-        if best.as_ref().is_none_or(|(v, _)| day.from_top < *v) {
-            best = Some((day.from_top, name));
-        }
     }
-    if let Some((v, name)) = best {
+    if let Some(best) = rows
+        .iter()
+        .min_by(|a, b| a.from_top_m3.total_cmp(&b.from_top_m3))
+    {
         say!(out, "");
         say!(
             out,
-            "Least water from the top: {name}, {}",
-            units::cubic_metres(v)
+            "Least water from the top: {}, {}",
+            best.way,
+            units::cubic_metres(best.from_top_m3)
         );
     }
     Ok(OK)

@@ -8,6 +8,7 @@
 //! written in other units.
 
 pub mod boat;
+pub mod capacity;
 pub mod chamber;
 pub mod check;
 pub mod cli;

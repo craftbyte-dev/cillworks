@@ -17,6 +17,7 @@ macro_rules! say {
 }
 
 mod boats;
+mod capacity;
 mod check;
 mod compare;
 mod culvert;
@@ -416,6 +417,14 @@ enum Command {
         /// a flight file to fit them to
         flight: Option<PathBuf>,
     },
+    /// How many boats a day the flight can pass, and which lock sets the pace
+    Capacity {
+        /// the flight file
+        flight: PathBuf,
+        /// hours the flight is worked in a day
+        #[arg(long, default_value_t = 12.0)]
+        hours: f64,
+    },
     /// The flight drawn in long section as SVG
     Draw {
         /// the flight file
@@ -483,6 +492,9 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Capacity { flight, hours } => {
+            capacity::run(out, &load(&flight)?, hours.clamp(1.0, 24.0))
+        }
         Command::Boats { flight } => {
             let flight = match flight {
                 Some(p) => Some(load(&p)?),

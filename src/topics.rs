@@ -66,8 +66,10 @@ than a lockful a boat from the summit.",
         summary: "chambers with no pound between",
         body: "The top gates of one chamber are the bottom gates of the next. Going down, \
 every chamber below the top must be empty first; going up, the bottom empty and the rest \
-full. Let a full chamber into one that is not empty and the water goes over the side. A \
-boat must have a staircase to herself from end to end.",
+full. Let a full chamber into one that is not empty and the water goes over the side. \
+Chambers of unequal size do the same: a larger chamber above overfills the one below it \
+even when that is empty, and a smaller one leaves it short. A boat must have a staircase \
+to herself from end to end.",
     },
     Topic {
         name: "summit",

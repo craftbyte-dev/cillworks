@@ -106,6 +106,39 @@ pub fn flight(flight: &Flight) -> Result<Vec<Finding>> {
             note(name, format!("filling pulls a narrowboat's ropes with {:.0} N, more than 1/{:.0} of her weight", pull, 1.0 / HAWSER_LIMIT));
         }
     }
+    // a staircase's chambers pass their lockfuls one into the next, so they must match
+    for group in flight.staircases() {
+        for pair in group.windows(2) {
+            let upper = &flight.steps[pair[0]].lock.chamber;
+            let lower = &flight.steps[pair[1]].lock.chamber;
+            let (lu, ll) = (upper.lockful(), lower.lockful());
+            if lu > ll {
+                // the surplus stands over the lower chamber's full level
+                let over = (lu - ll) / lower.area_at(lower.rise);
+                if over > crate::working::FREEBOARD {
+                    out.push(Finding {
+                        at: lower.name.clone(),
+                        what: format!(
+                            "{} empties {:.0} m3 more than it holds, {:.2} m over its full level",
+                            upper.name,
+                            lu - ll,
+                            over
+                        ),
+                    });
+                }
+            } else if ll - lu > 0.05 * ll {
+                // the two come level short of the lower chamber's full level
+                let short = (ll - lu) / (upper.area_at(0.0) + lower.area_at(lower.rise));
+                out.push(Finding {
+                    at: lower.name.clone(),
+                    what: format!(
+                        "{} does not fill it; they meet {:.2} m short, so it wants water from above first",
+                        upper.name, short
+                    ),
+                });
+            }
+        }
+    }
     // the bywash round each lock must carry what the lock above sends when it empties
     for (i, step) in flight.steps.iter().enumerate() {
         let Some(below) = &step.below else { continue };

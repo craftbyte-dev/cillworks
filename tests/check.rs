@@ -125,3 +125,64 @@ fn a_low_bank() {
     );
     assert_eq!(check::FREEBOARD, 0.15);
 }
+
+#[test]
+fn staircase_chambers_that_do_not_match() {
+    // a deeper upper chamber overfills the lower
+    let deep = common::FLIGHT.replace(
+        "name = \"Staircase top\"\n",
+        "name = \"Staircase top\"\nrise = \"2.8 m\"\n",
+    );
+    let f = spec::parse(&deep).unwrap();
+    let found = check::flight(&f).unwrap();
+    let over = found.iter().find(|x| x.at == "Staircase bottom").unwrap();
+    assert!(
+        over.what.starts_with("Staircase top empties "),
+        "{}",
+        over.what
+    );
+    assert!(over.what.ends_with("over its full level"), "{}", over.what);
+    // a shorter upper chamber leaves the lower short
+    let short = common::FLIGHT.replace(
+        "name = \"Staircase top\"\n",
+        "name = \"Staircase top\"\nlength = \"60 ft\"\n",
+    );
+    let f = spec::parse(&short).unwrap();
+    let found = check::flight(&f).unwrap();
+    let under = found.iter().find(|x| x.at == "Staircase bottom").unwrap();
+    assert!(
+        under.what.contains("does not fill it; they meet 0."),
+        "{}",
+        under.what
+    );
+    // matched chambers say nothing
+    let plain = check::flight(&spec::parse(common::FLIGHT).unwrap()).unwrap();
+    assert!(
+        !plain.iter().any(|x| x.at == "Staircase bottom"),
+        "{plain:?}"
+    );
+}
+
+#[test]
+fn a_mismatched_staircase_floods_in_the_water_model_too() {
+    use cillworks::boat::Boat;
+    use cillworks::passage::{Direction, Level};
+    use cillworks::working::Works;
+    let deep = common::FLIGHT.replace(
+        "name = \"Staircase top\"\n",
+        "name = \"Staircase top\"\nrise = \"2.8 m\"\n",
+    );
+    let f = spec::parse(&deep).unwrap();
+    let mut w = Works::new(&f, Level::Full).unwrap();
+    let p = w.pass(&Boat::of_kind("narrowboat").unwrap(), Direction::Down);
+    // set as the rules ask, the lower chamber empty, the upper still overfills it
+    assert!(
+        p.warnings
+            .iter()
+            .any(|m| m.ends_with("over the side of Staircase bottom")),
+        "{:?}",
+        p.warnings
+    );
+    let note = cillworks::topics::find("staircases").unwrap().body;
+    assert!(note.contains("unequal size"));
+}

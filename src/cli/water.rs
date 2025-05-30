@@ -102,13 +102,20 @@ pub(super) fn run_season(
     daily: bool,
     form: Form,
     svg: Option<&std::path::Path>,
+    stoppages: &[(String, String)],
 ) -> Result<i32> {
     let w = water(file)?;
     let days = season::parse_weather(weather)?;
-    let run = season::run(&w.summit, &w.reservoirs, &w.start, &days, &w.plan)?;
-    let closed = run
-        .iter()
-        .any(|d| d.boats == 0.0 && d.restriction.is_some());
+    let mut plan = w.plan.clone();
+    plan.stoppages.extend_from_slice(stoppages);
+    let run = season::run(&w.summit, &w.reservoirs, &w.start, &days, &plan)?;
+    // a stoppage for works is planned; a closure for want of water is a finding
+    let closed = run.iter().any(|d| {
+        d.boats == 0.0
+            && d.restriction
+                .as_deref()
+                .is_some_and(|r| r != season::STOPPAGE)
+    });
     let code = if closed { FINDINGS } else { OK };
     let records: Vec<SeasonDay> = run.iter().map(SeasonDay::of).collect();
     if let Some(path) = svg {

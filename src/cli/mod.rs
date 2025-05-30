@@ -269,6 +269,9 @@ enum Command {
         /// chart the reservoirs through the season in this SVG file as well
         #[arg(long)]
         svg: Option<PathBuf>,
+        /// days shut for works, first..last as the weather file writes them; may be repeated
+        #[arg(long)]
+        stoppage: Vec<String>,
     },
     /// The leak past each lock, from how the pounds fell in a night's level log
     Leaks {
@@ -613,8 +616,21 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             json,
             csv,
             svg,
+            stoppage,
         } => {
             let text = read_text(&weather)?;
+            let stoppages = stoppage
+                .iter()
+                .map(|s| {
+                    s.split_once("..")
+                        .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
+                        .ok_or_else(|| {
+                            Error::File(format!(
+                                "{s:?} is not a stoppage such as 2025-07-08..2025-07-12"
+                            ))
+                        })
+                })
+                .collect::<Result<Vec<_>>>()?;
             water::run_season(
                 out,
                 &crate::spec::load_file(&flight)?,
@@ -622,6 +638,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
                 daily,
                 Form::of(json, csv),
                 svg.as_deref(),
+                &stoppages,
             )
         }
         Command::Day {

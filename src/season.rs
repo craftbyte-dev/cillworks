@@ -69,6 +69,20 @@ pub struct Plan {
     /// how far the summit may fall before the locks are closed whatever the reservoirs
     /// hold, m
     pub summit_draw: f64,
+    /// runs of days, first and last as the weather file writes them, when the canal is
+    /// shut for works whatever the water
+    pub stoppages: Vec<(String, String)>,
+}
+
+/// The name a stoppage for works goes by in a season's days.
+pub const STOPPAGE: &str = "stoppage for works";
+
+/// Whether a day falls in a stoppage. Days compare as text, so dates written year first
+/// fall in order.
+pub fn stopped(day: &str, stoppages: &[(String, String)]) -> bool {
+    stoppages
+        .iter()
+        .any(|(a, b)| a.as_str() <= day && day <= b.as_str())
 }
 
 /// One day of the season.
@@ -180,6 +194,14 @@ pub fn run(
                 per_boat: 0.0,
             });
         }
+        if stopped(&w.day, &plan.stoppages) {
+            rule = Some(Restriction {
+                name: STOPPAGE.into(),
+                below: 0.0,
+                boats: 0.0,
+                per_boat: 0.0,
+            });
+        }
         let (boat_share, per_boat_share) =
             rule.as_ref().map_or((1.0, 1.0), |r| (r.boats, r.per_boat));
         let boats = w.boats.unwrap_or(plan.boats) * boat_share;
@@ -266,6 +288,7 @@ pub fn sustainable(
         boats,
         restrictions: Vec::new(),
         summit_draw: f64::INFINITY,
+        stoppages: Vec::new(),
         ..plan.clone()
     };
     let holds = |boats: f64| -> Result<bool> {

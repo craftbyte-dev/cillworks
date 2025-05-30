@@ -43,6 +43,7 @@ fn plan() -> Plan {
         per_boat: 0.6,
         restrictions: season::usual_restrictions(),
         summit_draw: 0.15,
+        stoppages: Vec::new(),
     }
 }
 
@@ -180,4 +181,23 @@ fn the_boats_a_season_will_bear() {
     // a longer drought bears fewer
     let longer = season::sustainable(&s, &r, &[800_000.0], &dry(150), &plan()).unwrap();
     assert!(longer < boats);
+}
+
+#[test]
+fn a_stoppage_for_works_shuts_the_canal_whatever_the_water() {
+    let mut p = plan();
+    p.stoppages = vec![("day 3".into(), "day 5".into())];
+    let days = season::run(&summit(), &[reservoir()], &[800_000.0], &dry(8), &p).unwrap();
+    let names: Vec<Option<&str>> = days.iter().map(|d| d.restriction.as_deref()).collect();
+    assert_eq!(names[2..5], [Some(season::STOPPAGE); 3]);
+    assert_eq!(names[5], None);
+    assert!(days[3].boats == 0.0 && days[3].wanted < days[0].wanted);
+    assert!(season::stopped(
+        "2025-07-10",
+        &[("2025-07-08".into(), "2025-07-12".into())]
+    ));
+    assert!(!season::stopped(
+        "2025-07-13",
+        &[("2025-07-08".into(), "2025-07-12".into())]
+    ));
 }

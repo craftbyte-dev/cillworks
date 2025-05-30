@@ -154,3 +154,31 @@ fn what_the_summit_bears() {
         r.out
     );
 }
+
+#[test]
+fn a_season_with_a_stoppage() {
+    let path = water_file("season-stoppage.toml");
+    let mut weather = String::from("day,rain,evaporation\n");
+    for d in 1..=20 {
+        weather.push_str(&format!("2025-03-{d:02},2,1\n"));
+    }
+    let w = file("stoppage.csv", &weather);
+    let r = run(&[
+        "season",
+        &path,
+        w.to_str().unwrap(),
+        "--stoppage",
+        "2025-03-05..2025-03-09",
+    ]);
+    // a planned stoppage is no finding
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    assert!(
+        r.out
+            .contains("  stoppage for works: 5 days from 2025-03-05"),
+        "{}",
+        r.out
+    );
+    let r = run(&["season", &path, w.to_str().unwrap(), "--stoppage", "March"]);
+    assert_eq!(r.code, cillworks::cli::FAILED);
+    assert!(r.err.contains("is not a stoppage"), "{}", r.err);
+}

@@ -398,6 +398,7 @@ fn water_of(raw: &RawSummit, reservoirs: &[RawReservoir], flight: &Flight) -> Re
         per_boat: raw.per_boat.unwrap_or(0.75),
         restrictions: season::usual_restrictions(),
         summit_draw: quantity(&[&raw.draw], Kind::Length, "summit", "draw")?.unwrap_or(0.15),
+        stoppages: Vec::new(),
     };
     let mut out = Vec::new();
     let mut start = Vec::new();

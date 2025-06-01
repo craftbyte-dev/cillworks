@@ -18,6 +18,8 @@ pub(super) struct Args<'a> {
     pub json: bool,
     pub style: Style,
     pub locks: bool,
+    pub make_up: Option<f64>,
+    pub svg: Option<&'a std::path::Path>,
 }
 
 pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32> {
@@ -29,11 +31,19 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32>
         json,
         style,
         locks,
+        make_up,
+        svg,
     } = *a;
     let boat = traffic::boat(boat, boat)?;
     let mut works = Works::new(flight, start)?;
     let before = works.depths();
     let p = works.pass_with(&boat, direction, !careless);
+    let run_down = make_up.map_or(0.0, |m| works.make_up(m));
+    if let Some(path) = svg {
+        let doc = crate::svg::long_section_with(flight, Some(&p.lowest));
+        std::fs::write(path, doc)
+            .map_err(|e| crate::error::Error::Io(format!("{}: {e}", path.display())))?;
+    }
     if json {
         super::emit(
             out,
@@ -63,6 +73,9 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, a: &Args) -> Result<i32>
     );
     say!(out, "  from the top pound    {}", style.volume(p.from_top));
     say!(out, "  to the bottom pound   {}", style.volume(p.to_bottom));
+    if run_down > 0.0 {
+        say!(out, "  run down after her  {}", style.volume(run_down));
+    }
     say!(out, "");
     say!(
         out,

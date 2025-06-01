@@ -180,6 +180,12 @@ enum Command {
         /// list what each lock did
         #[arg(long)]
         locks: bool,
+        /// run water down afterwards to pounds fallen this far, such as 6in
+        #[arg(long)]
+        make_up: Option<String>,
+        /// draw the long section with each pound's lowest water in this SVG file
+        #[arg(long)]
+        svg: Option<PathBuf>,
     },
     /// A day of boats through the flight: waits, turns, water and the pounds
     Day {
@@ -236,6 +242,9 @@ enum Command {
         /// draw the day on a time and distance chart in this SVG file as well
         #[arg(long)]
         svg: Option<PathBuf>,
+        /// draw the long section with each pound's lowest water of the day in this SVG file
+        #[arg(long)]
+        section: Option<PathBuf>,
     },
     /// A day's water at the summit: what goes out, what comes in, what the feeders find
     Summit {
@@ -660,6 +669,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             json,
             csv,
             svg,
+            section,
         } => {
             let arrivals = day_of(arrivals.as_deref(), boats, down, seed)?;
             let settings = crate::schedule::Settings {
@@ -691,6 +701,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
                 json,
                 csv,
                 svg: svg.as_deref(),
+                section: section.as_deref(),
             };
             day::run(out, &load(&flight)?, &arrivals, settings, &to)
         }
@@ -702,6 +713,8 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             careless,
             json,
             locks,
+            make_up,
+            svg,
         } => pass::run(
             out,
             &load(&flight)?,
@@ -713,6 +726,11 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
                 json,
                 style,
                 locks,
+                make_up: match make_up {
+                    Some(m) => Some(crate::units::parse(&m, crate::units::Kind::Length)?),
+                    None => None,
+                },
+                svg: svg.as_deref(),
             },
         ),
         Command::Fill {

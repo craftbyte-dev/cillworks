@@ -8,6 +8,9 @@ use crate::flight::Flight;
 use crate::passage::Direction;
 use crate::schedule::{self, Day};
 
+/// How a pound's lowest water is drawn.
+const LOW: &str = "stroke=\"#c0392b\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"";
+
 /// The page around a drawing's plot, px.
 const MARGIN: f64 = 50.0;
 
@@ -113,6 +116,12 @@ impl Scale {
 /// pounds' names along the top and the locks' along the bottom. Lengths are drawn true
 /// along the canal and heights exaggerated to fill the page.
 pub fn long_section(flight: &Flight) -> String {
+    long_section_with(flight, None)
+}
+
+/// The long section with each pound's lowest water as a dashed line under its top water,
+/// as a passage or a day left them.
+pub fn long_section_with(flight: &Flight, lowest: Option<&[f64]>) -> String {
     let (w, h) = (900.0, 420.0);
     let mut c = Canvas::new(w, h);
     let chain = flight.chainage();
@@ -143,6 +152,10 @@ pub fn long_section(flight: &Flight) -> String {
         let length = step.lock.chamber.length;
         if start > at {
             c.line(x.at(at), y.at(level), x.at(start), y.at(level), water);
+            if let Some(low) = lowest.and_then(|l| l.get(reach)) {
+                let drawn = level - depth + low;
+                c.line(x.at(at), y.at(drawn), x.at(start), y.at(drawn), LOW);
+            }
             c.line(
                 x.at(at),
                 y.at(level - depth),

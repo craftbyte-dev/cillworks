@@ -160,3 +160,22 @@ fn a_day_with_a_back_pump() {
     assert_eq!(r.code, FAILED);
     assert!(r.err.contains("is not a flow"));
 }
+
+#[test]
+fn a_days_low_water_drawn() {
+    let path = flight_file("day-section.toml");
+    let svg =
+        std::env::temp_dir().join(format!("cillworks-day-section-{}.svg", std::process::id()));
+    let r = run(&[
+        "day",
+        &path,
+        "--boats",
+        "10",
+        "--section",
+        svg.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let doc = std::fs::read_to_string(&svg).unwrap();
+    assert!(doc.contains("stroke-dasharray=\"5 3\""));
+    assert!(doc.contains(">Short pound</text>"));
+}

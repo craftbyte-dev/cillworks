@@ -162,3 +162,32 @@ fn every_lock_is_listed_in_a_passage() {
     assert_eq!(p.locks[0].lock, "Lock 1");
     assert_eq!(p.locks.iter().filter(|m| m.turned).count(), p.turned);
 }
+
+#[test]
+fn a_passage_drawn_and_made_up() {
+    let path = flight_file("pass-svg.toml");
+    let svg = std::env::temp_dir().join(format!("cillworks-pass-{}.svg", std::process::id()));
+    let r = run(&[
+        "pass",
+        &path,
+        "--direction",
+        "up",
+        "--svg",
+        svg.to_str().unwrap(),
+        "--make-up",
+        "6in",
+    ]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    // the short pound fell far enough to want water after her
+    assert!(r.out.contains("  run down after her  "), "{}", r.out);
+    let doc = std::fs::read_to_string(&svg).unwrap();
+    // a dashed low water line for each pound between the top and the bottom
+    assert!(
+        doc.matches("stroke-dasharray=\"5 3\"").count() >= 3,
+        "{doc}"
+    );
+    let plain = cillworks::svg::long_section(&cillworks::spec::parse(common::FLIGHT).unwrap());
+    assert!(!plain.contains("stroke-dasharray=\"5 3\""));
+    let r = run(&["pass", &path, "--direction", "up", "--make-up", "lots"]);
+    assert_eq!(r.code, cillworks::cli::FAILED);
+}

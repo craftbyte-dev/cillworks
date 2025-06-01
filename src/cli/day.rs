@@ -15,6 +15,7 @@ pub(super) struct Outputs<'a> {
     pub json: bool,
     pub csv: bool,
     pub svg: Option<&'a std::path::Path>,
+    pub section: Option<&'a std::path::Path>,
 }
 
 pub(super) fn run(
@@ -29,10 +30,16 @@ pub(super) fn run(
         json,
         csv,
         svg,
+        section,
     } = *to;
     let day = schedule::run(flight, arrivals, settings)?;
     if let Some(path) = svg {
         std::fs::write(path, crate::svg::day_chart(flight, &day))
+            .map_err(|e| crate::error::Error::Io(format!("{}: {e}", path.display())))?;
+    }
+    if let Some(path) = section {
+        let doc = crate::svg::long_section_with(flight, Some(&day.lowest));
+        std::fs::write(path, doc)
             .map_err(|e| crate::error::Error::Io(format!("{}: {e}", path.display())))?;
     }
     let record = crate::report::DayRecord::of(flight, &day);

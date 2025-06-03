@@ -12,6 +12,7 @@ use crate::boat::{Boat, KEEL_ROOM};
 use crate::error::Result;
 use crate::flight::Flight;
 use crate::passage::{Direction, Level};
+use crate::pound::Pound;
 use crate::sidepond;
 
 /// How near its level a chamber must be to count as set, m.
@@ -70,6 +71,14 @@ pub struct Works {
     bases: Vec<f64>,
     /// the level of each side pond of each lock, measured as its chamber is
     ponds: Vec<Vec<f64>>,
+    /// the pounds, top first, and the height of each one's bed above the datum, kept to
+    /// hand since every level is worked from them
+    pounds: Vec<Pound>,
+    beds: Vec<f64>,
+    /// the pound below each lock, for those with one
+    below_of: Vec<Option<usize>>,
+    /// the flight's staircases, as runs of lock indexes
+    stairs: Vec<Vec<usize>>,
 }
 
 impl Works {
@@ -92,8 +101,29 @@ impl Works {
                 None => base,
             };
         }
+        let pounds: Vec<Pound> = flight.reaches().iter().map(|r| r.pound.clone()).collect();
+        let beds = flight
+            .reaches()
+            .iter()
+            .map(|r| r.level - r.pound.depth)
+            .collect();
+        let mut next = 0;
+        let below_of = flight
+            .steps
+            .iter()
+            .map(|s| {
+                s.below.as_ref().map(|_| {
+                    next += 1;
+                    next
+                })
+            })
+            .collect();
         let mut w = Works {
             flight: flight.clone(),
+            pounds,
+            beds,
+            below_of,
+            stairs: flight.staircases(),
             reaches,
             chambers: vec![0.0; flight.steps.len()],
             bases,
@@ -132,20 +162,13 @@ impl Works {
     }
 
     fn reach_below(&self, i: usize) -> usize {
-        self.flight.steps[..=i]
-            .iter()
-            .filter(|s| s.below.is_some())
-            .count()
+        self.below_of[i].expect("asked only of a lock with a pound below")
     }
 
     /// The content a body holds with its water at a level above the datum.
     pub fn volume(&self, body: Body, level: f64) -> f64 {
         match body {
-            Body::Reach(r) => {
-                let reach = self.flight.reaches()[r];
-                let bed = reach.level - reach.pound.depth;
-                reach.pound.volume_between(0.0, level - bed)
-            }
+            Body::Reach(r) => self.pounds[r].volume_between(0.0, level - self.beds[r]),
             Body::Chamber(i) => {
                 let c = &self.flight.steps[i].lock.chamber;
                 let base = self.bases[i];
@@ -158,10 +181,7 @@ impl Works {
 
     fn floor(&self, body: Body) -> f64 {
         match body {
-            Body::Reach(r) => {
-                let reach = self.flight.reaches()[r];
-                reach.level - reach.pound.depth
-            }
+            Body::Reach(r) => self.beds[r],
             Body::Chamber(i) => self.bases[i] - self.flight.steps[i].lock.chamber.depth,
         }
     }
@@ -233,8 +253,7 @@ impl Works {
         let n = self.reaches.len();
         let mut spilt = vec![0.0; n];
         for (r, out) in spilt.iter_mut().enumerate() {
-            let reach = self.flight.reaches()[r];
-            if let Some(w) = reach.pound.weir {
+            if let Some(w) = self.pounds[r].weir {
                 let crest = self.floor(Body::Reach(r)) + w.crest;
                 let keep = self.volume(Body::Reach(r), crest);
                 let surplus = self.reaches[r] - keep;
@@ -364,13 +383,16 @@ impl Works {
         warnings: &mut Vec<String>,
     ) -> bool {
         let (from, to) = self.sides(i, direction);
-        let staircases = self.flight.staircases();
-        let entering = staircases.iter().find(|g| match direction {
-            Direction::Down => g[0] == i,
-            Direction::Up => g[g.len() - 1] == i,
-        });
+        let entering = self
+            .stairs
+            .iter()
+            .find(|g| match direction {
+                Direction::Down => g[0] == i,
+                Direction::Up => g[g.len() - 1] == i,
+            })
+            .cloned();
         if let (Some(group), true) = (entering, careful) {
-            self.set_staircase(group, direction);
+            self.set_staircase(&group, direction);
         }
         let turned = self.against(i, direction);
         for (k, body) in [from, to].into_iter().enumerate() {
@@ -389,7 +411,7 @@ impl Works {
         }
         for body in [from, to] {
             if let Body::Reach(r) = body {
-                let pound = &self.flight.reaches()[r].pound;
+                let pound = &self.pounds[r];
                 if self.depth(r) > pound.bank {
                     warnings.push(format!(
                         "{} rose over the bank at {}",
@@ -470,7 +492,7 @@ impl Works {
     pub fn make_up(&mut self, margin: f64) -> f64 {
         let mut total = 0.0;
         for r in 1..self.reaches.len() {
-            let pound = &self.flight.reaches()[r].pound;
+            let pound = &self.pounds[r];
             if self.depth(r) < pound.depth - margin {
                 let full = pound.volume_between(0.0, pound.depth);
                 let need = full - self.reaches[r];
@@ -521,10 +543,7 @@ impl Works {
             if *low < boat.draught + KEEL_ROOM {
                 warnings.push(format!(
                     "{} fell to {:.2} m, too shallow for {} drawing {:.2} m",
-                    self.flight.reaches()[r].pound.name,
-                    low,
-                    boat.name,
-                    boat.draught
+                    self.pounds[r].name, low, boat.name, boat.draught
                 ));
             }
         }

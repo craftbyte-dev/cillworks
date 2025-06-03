@@ -220,3 +220,20 @@ fn leaking_gates_pass_water_down() {
     assert!((top - w.content(Body::Reach(0)) - went[0]).abs() < 1e-9);
     assert!(w.leak(0.0).iter().all(|&v| v == 0.0));
 }
+
+#[test]
+fn the_model_keeps_its_own_copy_of_the_flight() {
+    let mut f = long_flight();
+    let mut w = Works::new(&f, Level::Full).unwrap();
+    // every pound starts at its own top water level, whatever its bed
+    for (r, d) in w.depths().iter().enumerate() {
+        assert!((d - f.reaches()[r].pound.depth).abs() < 1e-9, "{r}");
+    }
+    // changing the flight afterwards changes nothing in the model
+    f.steps[0].below.as_mut().unwrap().pound.length = 10.0;
+    let p = w.pass(&boat(), Direction::Down);
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    assert_eq!(w.below(0), Body::Reach(1));
+    assert_eq!(w.above(1), Body::Reach(1));
+    assert_eq!(w.below(2), Body::Reach(3));
+}

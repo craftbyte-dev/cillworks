@@ -143,6 +143,17 @@ struct RawSummit {
     end: Vec<RawEnd>,
     #[serde(default)]
     pump: Vec<RawPump>,
+    #[serde(default)]
+    restriction: Vec<RawRestriction>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRestriction {
+    name: String,
+    below: f64,
+    boats: f64,
+    per_boat: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -396,7 +407,11 @@ fn water_of(raw: &RawSummit, reservoirs: &[RawReservoir], flight: &Flight) -> Re
             .clone()
             .unwrap_or_else(|| vec![1.0 / n as f64; n]),
         per_boat: raw.per_boat.unwrap_or(0.75),
-        restrictions: season::usual_restrictions(),
+        restrictions: if raw.restriction.is_empty() {
+            season::usual_restrictions()
+        } else {
+            restrictions(&raw.restriction)?
+        },
         summit_draw: quantity(&[&raw.draw], Kind::Length, "summit", "draw")?.unwrap_or(0.15),
         stoppages: Vec::new(),
     };
@@ -433,6 +448,29 @@ fn water_of(raw: &RawSummit, reservoirs: &[RawReservoir], flight: &Flight) -> Re
         reservoirs: out,
         start,
     })
+}
+
+/// A canal's own restrictions, each with the share of the usable storage it comes in at
+/// and the share of the boats that still come.
+fn restrictions(raw: &[RawRestriction]) -> Result<Vec<season::Restriction>> {
+    let mut out = Vec::new();
+    for r in raw {
+        let share = |v: f64| (0.0..=1.0).contains(&v);
+        let per_boat = r.per_boat.unwrap_or(1.0);
+        if !(share(r.below) && share(r.boats) && share(per_boat)) {
+            return Err(Error::File(format!(
+                "restriction {}: below, boats and per_boat are shares from 0 to 1",
+                r.name
+            )));
+        }
+        out.push(season::Restriction {
+            name: r.name.clone(),
+            below: r.below,
+            boats: r.boats,
+            per_boat,
+        });
+    }
+    Ok(out)
 }
 
 fn flight_of(raw: &RawFile) -> Result<Flight> {

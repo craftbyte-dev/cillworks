@@ -132,3 +132,37 @@ fn water_that_will_not_read() {
         .to_string();
     assert!(err.contains("need a [summit]"), "{err}");
 }
+
+#[test]
+fn a_canals_own_restrictions() {
+    let text = format!(
+        "{FLIGHT}{WATER}\n[[summit.restriction]]\nname = \"weekends only\"\nbelow = 0.5\nboats = 0.3\nper_boat = 0.8\n\n[[summit.restriction]]\nname = \"shut\"\nbelow = 0.2\nboats = 0.0\n"
+    );
+    let text = text.replace(
+        "[[reservoir]]",
+        "[[summit.restriction]]\nname = \"early\"\nbelow = 0.7\nboats = 0.9\n\n[[reservoir]]",
+    );
+    let w = spec::read(&text).unwrap().water.unwrap();
+    let names: Vec<&str> = w
+        .plan
+        .restrictions
+        .iter()
+        .map(|r| r.name.as_str())
+        .collect();
+    assert_eq!(names, ["early", "weekends only", "shut"]);
+    assert_eq!(w.plan.restrictions[0].per_boat, 1.0);
+    assert_eq!(w.plan.restrictions[1].per_boat, 0.8);
+    let bad = format!("{FLIGHT}{WATER}").replace(
+        "[[reservoir]]",
+        "[[summit.restriction]]\nname = \"odd\"\nbelow = 1.5\nboats = 0.5\n\n[[reservoir]]",
+    );
+    let err = spec::read(&bad).unwrap_err().to_string();
+    assert!(
+        err.contains("restriction odd: below, boats and per_boat are shares"),
+        "{err}"
+    );
+    assert!(cillworks::topics::find("files")
+        .unwrap()
+        .body
+        .contains("[[summit.restriction]]"));
+}

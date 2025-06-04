@@ -95,7 +95,8 @@ name, length, bed, batter, depth, level, extra, bank and weir. Each [[lock]] tak
 length, width, rise, cill, depth, batter_from, batter, leak, leak_head, ponds, paddles, \
 paddle_area, paddle_cd, winding, gate_paddles, gate_paddle_outlet, gate_paddle_delay and \
 culvert. [summit] takes boats, shares, per_boat, lining, streams, draw, [[summit.end]] and \
-[[summit.pump]]; each [[reservoir]] takes name, curve, draw_off, catchment, runoff, \
+[[summit.pump]] and [[summit.restriction]] with name, below, boats and per_boat; each \
+[[reservoir]] takes name, curve, draw_off, catchment, runoff, \
 compensation, feeder, feeder_loss and full.",
     },
     Topic {

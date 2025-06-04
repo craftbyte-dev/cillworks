@@ -182,3 +182,21 @@ fn a_season_with_a_stoppage() {
     assert_eq!(r.code, cillworks::cli::FAILED);
     assert!(r.err.contains("is not a stoppage"), "{}", r.err);
 }
+
+#[test]
+fn a_season_under_the_canals_own_rules() {
+    let text = format!("{}{}", common::FLIGHT, common::WATER).replace(
+        "[[reservoir]]",
+        "[[summit.restriction]]\nname = \"boaters asked to share\"\nbelow = 0.97\nboats = 1.0\nper_boat = 0.6\n\n[[reservoir]]",
+    );
+    let path = file("season-rules.toml", &text);
+    let mut weather = String::from("day,rain,evaporation\n");
+    for d in 1..=15 {
+        weather.push_str(&format!("d{d:02},0,4\n"));
+    }
+    let w = file("season-rules.csv", &weather);
+    let r = run(&["season", path.to_str().unwrap(), w.to_str().unwrap()]);
+    assert_eq!(r.code, OK, "{}{}", r.out, r.err);
+    assert!(r.out.contains("  boaters asked to share: "), "{}", r.out);
+    assert!(!r.out.contains("restricted hours"));
+}

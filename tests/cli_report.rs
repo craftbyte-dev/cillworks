@@ -56,3 +56,50 @@ fn the_report_with_its_summit_to_a_file() {
         "{text}"
     );
 }
+
+#[test]
+fn the_report_says_what_the_flight_can_take() {
+    let path = flight_file("report-capacity.toml");
+    let r = run(&["report", &path, "--boats", "6"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let md = &r.out;
+    assert!(md.contains("## Capacity"), "{md}");
+    assert!(
+        md.contains("Staircase top staircase of 2 sets the pace"),
+        "{md}"
+    );
+    assert!(md.contains("## Boats"));
+    assert!(md.contains("| narrowboat | yes | yes |"), "{md}");
+    assert!(
+        md.contains("| widebeam | not past Lock 1 | not past Lock 1 |"),
+        "{md}"
+    );
+    assert!(
+        md.contains("| working narrowboat | yes | not past Lock 1 |"),
+        "{md}"
+    );
+    // the boats table has its header, its rule and a row for every kind
+    let rows = md
+        .lines()
+        .filter(|l| l.starts_with("| ") && l.ends_with(" |") && l.matches('|').count() == 4)
+        .count();
+    assert_eq!(rows, cillworks::boat::KINDS.len() + 2);
+}
+
+#[test]
+fn the_report_says_what_the_reservoirs_bear() {
+    let path = water_file("report-bears.toml");
+    let r = run(&["report", &path, "--boats", "6"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let line = r
+        .out
+        .lines()
+        .find(|l| l.starts_with("Through ninety dry days"))
+        .unwrap();
+    let n: f64 = line.split_whitespace().nth(8).unwrap().parse().unwrap();
+    assert!(n > 0.0 && n < 400.0, "{line}");
+    assert!(
+        line.ends_with("boats a day before the first restriction."),
+        "{line}"
+    );
+}

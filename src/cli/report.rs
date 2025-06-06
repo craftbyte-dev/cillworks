@@ -73,6 +73,31 @@ pub(super) fn markdown(file: &File, boats: usize) -> Result<String> {
     for x in &found {
         let _ = writeln!(w, "- **{}**: {}", x.at, x.what);
     }
+    let places = crate::capacity::places(f, &times)?;
+    let (turns, one_way) = crate::capacity::per_day(&places, 12.0);
+    let _ = writeln!(w, "\n## Capacity\n");
+    if let Some(b) = crate::capacity::bottleneck(&places) {
+        let _ = writeln!(
+            w,
+            "Over a twelve hour day the flight passes some {turns:.0} boats taking turns and \
+             {one_way:.0} all going one way. {} sets the pace, held {} a boat when it must be \
+             turned for each.",
+            b.name,
+            units::minutes(b.one_way)
+        );
+    }
+    let _ = writeln!(w, "\n## Boats\n");
+    let _ = writeln!(w, "| kind | up | down |");
+    let _ = writeln!(w, "| --- | --- | --- |");
+    for (kind, ..) in crate::boat::KINDS {
+        let b = crate::boat::Boat::of_kind(kind).expect("every kind is known");
+        let way = |down: bool| {
+            f.locks()
+                .find(|l| !b.misfits(&l.chamber, down).is_empty())
+                .map_or("yes".to_string(), |l| format!("not past {}", l.name()))
+        };
+        let _ = writeln!(w, "| {kind} | {} | {} |", way(false), way(true));
+    }
     let arrivals = traffic::summer_day(boats, 50, 1);
     let day = schedule::run(f, &arrivals, Settings::default())?;
     let _ = writeln!(w, "\n## A summer day of {boats} boats\n");
@@ -114,6 +139,29 @@ pub(super) fn markdown(file: &File, boats: usize) -> Result<String> {
             units::cubic_metres(b.out()),
             units::cubic_metres(b.wanted())
         );
+        if !water.reservoirs.is_empty() {
+            // a dry summer: ninety days without rain, losing 3.5 mm a day to the air
+            let dry: Vec<crate::season::Weather> = (1..=90)
+                .map(|d| crate::season::Weather {
+                    day: format!("day {d}"),
+                    rain: 0.0,
+                    evaporation: 3.5,
+                    boats: None,
+                })
+                .collect();
+            let bears = crate::season::sustainable(
+                &water.summit,
+                &water.reservoirs,
+                &water.start,
+                &dry,
+                &water.plan,
+            )?;
+            let _ = writeln!(
+                w,
+                "Through ninety dry days the reservoirs bear some {bears:.0} boats a day before \
+                 the first restriction.\n"
+            );
+        }
         for r in &water.reservoirs {
             let _ = writeln!(
                 w,

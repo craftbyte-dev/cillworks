@@ -310,3 +310,12 @@ pub fn feet_inches(v: f64) -> String {
         (f, i) => format!("{sign}{f} ft {i} in"),
     }
 }
+
+/// A count with its noun, "1 lock" or "5 locks".
+pub fn count(n: usize, noun: &str) -> String {
+    if n == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{n} {noun}s")
+    }
+}

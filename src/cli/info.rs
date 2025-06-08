@@ -18,9 +18,9 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool, style: Style
         + flight.steps.last().map_or(0.0, |s| s.lock.chamber.length);
     say!(
         out,
-        "{}: {} locks falling {} over {:.1} km",
+        "{}: {} falling {} over {:.1} km",
         flight.name,
-        flight.steps.len(),
+        crate::units::count(flight.steps.len(), "lock"),
         style.length(flight.fall()),
         length / 1000.0
     );

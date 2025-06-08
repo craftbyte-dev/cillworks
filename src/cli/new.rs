@@ -38,8 +38,8 @@ pub(super) fn template(a: &NewArgs) -> Result<String> {
     let w = &mut t;
     let _ = writeln!(
         w,
-        "# {} locks, {beam}. Every quantity carries its unit.",
-        a.locks
+        "# {}, {beam}. Every quantity carries its unit.",
+        units::count(a.locks, "lock")
     );
     let _ = writeln!(w, "name = {:?}\n", a.name);
     let _ = writeln!(

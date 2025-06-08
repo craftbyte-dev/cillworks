@@ -182,3 +182,10 @@ fn every_kind_lists_its_units_and_reads_each() {
         "{err}"
     );
 }
+
+#[test]
+fn counting() {
+    assert_eq!(units::count(1, "lock"), "1 lock");
+    assert_eq!(units::count(0, "lock"), "0 locks");
+    assert_eq!(units::count(12, "pound"), "12 pounds");
+}

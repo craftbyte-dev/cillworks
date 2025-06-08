@@ -223,9 +223,9 @@ pub fn long_section_with(flight: &Flight, lowest: Option<&[f64]>) -> String {
         MARGIN,
         24.0,
         &format!(
-            "{}: {} locks falling {:.2} m",
+            "{}: {} falling {:.2} m",
             flight.name,
-            flight.steps.len(),
+            crate::units::count(flight.steps.len(), "lock"),
             flight.fall()
         ),
         "font-size=\"14\"",

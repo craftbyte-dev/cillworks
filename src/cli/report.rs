@@ -21,8 +21,8 @@ pub(super) fn markdown(file: &File, boats: usize) -> Result<String> {
     let _ = writeln!(w, "# {}\n", f.name);
     let _ = writeln!(
         w,
-        "{} locks falling {}, with lockfuls of {} together.\n",
-        f.steps.len(),
+        "{} falling {}, with lockfuls of {} together.\n",
+        units::count(f.steps.len(), "lock"),
         units::metres(f.fall()),
         units::cubic_metres(f.lockfuls())
     );

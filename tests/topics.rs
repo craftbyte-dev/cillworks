@@ -65,3 +65,18 @@ fn the_explain_command() {
         r.err
     );
 }
+
+#[test]
+fn every_command_with_a_model_has_a_note() {
+    for name in [
+        "capacity",
+        "yield",
+        "demand",
+        "soundings",
+        "boats",
+        "staircases",
+        "leaks",
+    ] {
+        assert!(topics::find(name).is_some(), "{name}");
+    }
+}

@@ -13,7 +13,7 @@ use crate::schedule;
 use crate::timing::{self, Times};
 
 /// One place in the flight and the boats an hour it passes.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Place {
     pub name: String,
     /// seconds a boat holds it when boats take turns

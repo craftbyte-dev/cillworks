@@ -172,3 +172,34 @@ fn compare_soundings_and_a_fill_as_data() {
     assert!(lines[1].starts_with("0.0,0.0000,"), "{}", lines[1]);
     assert!(lines.len() > 400);
 }
+
+#[test]
+fn capacity_boats_and_demand_as_json() {
+    let path = flight_file("json-capacity.toml");
+    let r = run(&["capacity", &path, "--json"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let v = parse(&r.out);
+    assert_eq!(v.as_array().unwrap().len(), 4);
+    assert!(v[3]["one_way"].as_f64().unwrap() > v[3]["turns"].as_f64().unwrap());
+    let r = run(&["boats", &path, "--json"]);
+    assert_eq!(r.code, FINDINGS);
+    let v = parse(&r.out);
+    let wide = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["kind"] == "widebeam")
+        .unwrap();
+    assert_eq!(wide["stopped_going_up"], "Lock 1");
+    assert_eq!(
+        parse(&run(&["boats", "--json"]).out)[0]["stopped_going_up"],
+        serde_json::Value::Null
+    );
+    let water = common::water_file("json-demand.toml");
+    let months = common::file("json-months.csv", "month,boats\nJul,2000\n");
+    let r = run(&["demand", &water, months.to_str().unwrap(), "--json"]);
+    let v = parse(&r.out);
+    assert_eq!(v.as_array().unwrap().len(), 12);
+    assert_eq!(v[6]["month"], "Jul");
+    assert!(v[6]["lockage"].as_f64().unwrap() > 0.0);
+}

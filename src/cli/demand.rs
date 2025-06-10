@@ -7,13 +7,17 @@ use crate::spec::File;
 use crate::units;
 use std::io::Write;
 
-pub(super) fn run(out: &mut dyn Write, file: &File, months: &str) -> Result<i32> {
+pub(super) fn run(out: &mut dyn Write, file: &File, months: &str, json: bool) -> Result<i32> {
     let w = file
         .water
         .as_ref()
         .ok_or_else(|| Error::File(format!("{} has no [summit] in its file", file.flight.name)))?;
     let boats = demand::parse(months)?;
     let year = demand::year(&w.summit, &boats, &w.plan.ends, w.plan.per_boat)?;
+    if json {
+        super::emit(out, &crate::report::json(&year))?;
+        return Ok(OK);
+    }
     say!(out, "A year at the summit of {}", file.flight.name);
     say!(out, "");
     say!(

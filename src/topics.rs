@@ -88,6 +88,48 @@ down, the leak past each lock is the leak into the pound above it plus what that
 lost, less its seepage. A pound with no readings is taken to have held.",
     },
     Topic {
+        name: "capacity",
+        summary: "how many boats a day a flight can pass",
+        body: "Each lock, and each staircase taken whole, is held by a boat for a round of \
+jobs. Boats taking turns up and down find it set; boats all going one way must have it \
+turned for each, which costs a levelling and the walking. The place that holds a boat \
+longest sets how many the flight can pass, and a staircase, which a boat must have to \
+herself, is often it.",
+    },
+    Topic {
+        name: "yield",
+        summary: "what a dry season will bear",
+        body: "The boats a day the summit can take, every day alike, are found by working the \
+whole season again and again, halving the gap, until one boat more would bring the \
+reservoirs down to the first restriction. The storage a season's own boats would want is \
+the greatest deficit of demand over inflow built up in any dry spell: the sequent peak.",
+    },
+    Topic {
+        name: "demand",
+        summary: "a year at the summit month by month",
+        body: "Each month's boats are spread over its days and the summit's day reckoned with \
+the evaporation usual for open water that month in lowland Britain. In winter the leaks \
+and seepage outweigh the boats, so a summit still wants feeding with the canal all but \
+empty of traffic.",
+    },
+    Topic {
+        name: "soundings",
+        summary: "shoals in a dredging survey",
+        body: "A survey gives depths along each pound at top water level. A pound works a \
+lockful below that, so a shoal is anywhere the depth less what a lockful takes off the \
+pound leaves too little under a boat's keel. Each sounding stands for half the way to its \
+neighbours, and the silt to lift is the bed's width times that length times the depth \
+wanting.",
+    },
+    Topic {
+        name: "boats",
+        summary: "the kinds of boat, and fitting a chamber",
+        body: "A boat wants a hand's breadth each side, room at each end for the gates to close, \
+and water under her over the cill. Going down she must lie clear of the upper cill as \
+well, so a boat that comes up a flight can be too long to go down it. A boat's \
+displacement is her length, beam and draught times how full her hull is below the water.",
+    },
+    Topic {
         name: "files",
         summary: "the keys of a flight file",
         body: "name; [chamber] and [pound] hold defaults. [top] and each lock's below take \

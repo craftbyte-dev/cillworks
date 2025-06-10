@@ -423,11 +423,17 @@ enum Command {
         flight: PathBuf,
         /// the boats by month, CSV of month and boats
         months: PathBuf,
+        /// write the months as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// The kinds of boat known, and which of a flight's locks each fits
     Boats {
         /// a flight file to fit them to
         flight: Option<PathBuf>,
+        /// write the kinds as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// How many boats a day the flight can pass, and which lock sets the pace
     Capacity {
@@ -436,6 +442,9 @@ enum Command {
         /// hours the flight is worked in a day
         #[arg(long, default_value_t = 12.0)]
         hours: f64,
+        /// write each place's times as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// The flight drawn in long section as SVG
     Draw {
@@ -504,19 +513,28 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
     match command {
         Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
         Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
-        Command::Capacity { flight, hours } => {
-            capacity::run(out, &load(&flight)?, hours.clamp(1.0, 24.0))
-        }
-        Command::Boats { flight } => {
+        Command::Capacity {
+            flight,
+            hours,
+            json,
+        } => capacity::run(out, &load(&flight)?, hours.clamp(1.0, 24.0), json),
+        Command::Boats { flight, json } => {
             let flight = match flight {
                 Some(p) => Some(load(&p)?),
                 None => None,
             };
-            boats::run(out, flight.as_ref(), style)
+            boats::run(out, flight.as_ref(), style, json)
         }
-        Command::Demand { flight, months } => {
-            demand::run(out, &crate::spec::load_file(&flight)?, &read_text(&months)?)
-        }
+        Command::Demand {
+            flight,
+            months,
+            json,
+        } => demand::run(
+            out,
+            &crate::spec::load_file(&flight)?,
+            &read_text(&months)?,
+            json,
+        ),
         Command::Yield { flight, weather } => yields::run(
             out,
             &crate::spec::load_file(&flight)?,

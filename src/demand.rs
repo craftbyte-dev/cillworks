@@ -30,7 +30,7 @@ pub const MONTHS: [(&str, f64, f64); 12] = [
 ];
 
 /// One month at the summit.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Month {
     pub month: &'static str,
     pub boats: f64,

@@ -8,8 +8,12 @@ use crate::timing::Times;
 use crate::units;
 use std::io::Write;
 
-pub(super) fn run(out: &mut dyn Write, flight: &Flight, hours: f64) -> Result<i32> {
+pub(super) fn run(out: &mut dyn Write, flight: &Flight, hours: f64, json: bool) -> Result<i32> {
     let places = capacity::places(flight, &Times::default())?;
+    if json {
+        super::emit(out, &crate::report::json(&places))?;
+        return Ok(OK);
+    }
     say!(out, "{} over a {hours:.0} hour day", flight.name);
     say!(out, "");
     say!(

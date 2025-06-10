@@ -18,11 +18,50 @@ fn stops(boat: &Boat, flight: &Flight) -> (Option<String>, Option<String>) {
     (first(false), first(true))
 }
 
-pub(super) fn run(out: &mut dyn Write, flight: Option<&Flight>, style: Style) -> Result<i32> {
+/// A kind of boat as JSON, with where a flight stops her.
+#[derive(Debug, Clone, serde::Serialize)]
+struct BoatRecord {
+    kind: String,
+    length_m: f64,
+    beam_m: f64,
+    draught_m: f64,
+    mass_kg: f64,
+    stopped_going_up: Option<String>,
+    stopped_going_down: Option<String>,
+}
+
+pub(super) fn run(
+    out: &mut dyn Write,
+    flight: Option<&Flight>,
+    style: Style,
+    json: bool,
+) -> Result<i32> {
     let boats: Vec<Boat> = KINDS
         .iter()
         .map(|k| Boat::of_kind(k.0).expect("every kind is known"))
         .collect();
+    if json {
+        let records: Vec<BoatRecord> = boats
+            .iter()
+            .map(|b| {
+                let (up, down) = flight.map_or((None, None), |f| stops(b, f));
+                BoatRecord {
+                    kind: b.name.clone(),
+                    length_m: b.length,
+                    beam_m: b.beam,
+                    draught_m: b.draught,
+                    mass_kg: b.mass(),
+                    stopped_going_up: up,
+                    stopped_going_down: down,
+                }
+            })
+            .collect();
+        let any = records
+            .iter()
+            .any(|r| r.stopped_going_up.is_some() || r.stopped_going_down.is_some());
+        super::emit(out, &crate::report::json(&records))?;
+        return Ok(if any { FINDINGS } else { OK });
+    }
     say!(
         out,
         "{} {:>11} {:>11} {:>11} {:>9}{}",

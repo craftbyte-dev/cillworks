@@ -256,11 +256,24 @@ fn every_boat_finishes_a_random_day() {
             .collect();
         let s = Settings {
             share: rng.pick(4),
-            hold: if rng.next() < 0.3 { 300.0 } else { 0.0 },
+            hold: if rng.next() < 0.5 { 300.0 } else { 0.0 },
+            hours: if rng.next() < 0.5 {
+                Some((rng.range(7.0, 9.0) * 3600.0, rng.range(11.0, 18.0) * 3600.0))
+            } else {
+                None
+            },
             ..Settings::default()
         };
         let day = schedule::run(&f, &arrivals, s).unwrap();
         assert_eq!(day.logs.len(), 12, "round {round}");
+        // random staircases of unlike chambers may flood, but no boat may be lost
+        assert!(
+            !day.warnings
+                .iter()
+                .any(|w| w.ends_with("never got through the flight")),
+            "round {round}: {:?}",
+            day.warnings
+        );
         for log in &day.logs {
             assert!(
                 log.finished.is_finite() && log.finished > log.arrived,

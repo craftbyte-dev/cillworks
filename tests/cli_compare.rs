@@ -56,3 +56,31 @@ fn compare_needs_its_boats() {
     assert_eq!(r.code, FAILED);
     assert!(r.err.contains("nowhere.csv"));
 }
+
+#[test]
+fn compare_takes_the_days_working_too() {
+    let path = flight_file("compare-hours.toml");
+    let r = run(&[
+        "compare",
+        &path,
+        "--boats",
+        "10",
+        "--hours",
+        "08:00-12:00",
+        "--no-make-up",
+        "--json",
+    ]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    // with the flight shut at noon some boats wait for the next morning
+    assert!(
+        v.as_array()
+            .unwrap()
+            .iter()
+            .all(|w| w["last_s"].as_f64().unwrap() > 86_400.0),
+        "{}",
+        r.out
+    );
+    let r = run(&["compare", &path, "--hours", "noon"]);
+    assert_eq!(r.code, FAILED);
+}

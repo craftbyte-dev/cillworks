@@ -150,6 +150,7 @@ enum Event {
     Arrive { boat: usize, unit: usize },
     Free { unit: usize },
     Hold { unit: usize },
+    Reopen { unit: usize },
 }
 
 /// The places to queue: single locks and whole staircases, top first.
@@ -175,6 +176,7 @@ struct Sim<'a> {
     queues: Vec<Vec<(usize, f64)>>,
     busy: Vec<bool>,
     holding: Vec<bool>,
+    reopening: Vec<bool>,
     events: Vec<(f64, usize, Event)>,
     seq: usize,
     logs: Vec<Option<Log>>,
@@ -199,9 +201,12 @@ impl Sim<'_> {
     /// When the flight next opens, if it is shut at `t`.
     fn closed_until(&self, t: f64) -> Option<f64> {
         let (open, close) = self.settings.hours?;
-        let day = (t / 86_400.0).floor() * 86_400.0;
+        // a microsecond's grace, so that the reopening, reached by adding the day back,
+        // is never taken for a moment before it
+        const GRACE: f64 = 1e-6;
+        let day = ((t + GRACE) / 86_400.0).floor() * 86_400.0;
         let tod = t - day;
-        if tod < open {
+        if tod + GRACE < open {
             Some(day + open)
         } else if tod >= close {
             Some(day + 86_400.0 + open)
@@ -248,9 +253,10 @@ impl Sim<'_> {
             .filter(|&(b, _)| closed.is_none() || self.route(self.arrivals[b].direction)[0] != unit)
             .collect();
         if queue.is_empty() {
-            if let (Some(next), false) = (closed, self.holding[unit]) {
-                self.holding[unit] = true;
-                self.push(next, Event::Hold { unit });
+            // shut for the night: come back at opening, once, whatever else is waiting
+            if let (Some(next), false) = (closed, self.reopening[unit]) {
+                self.reopening[unit] = true;
+                self.push(next, Event::Reopen { unit });
             }
             return;
         }
@@ -378,6 +384,7 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
         queues: vec![Vec::new(); units.len()],
         busy: vec![false; units.len()],
         holding: vec![false; units.len()],
+        reopening: vec![false; units.len()],
         units,
         levelling,
         works,
@@ -429,7 +436,17 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
         );
     }
     let mut clock = arrivals.iter().map(|a| a.at).fold(f64::INFINITY, f64::min);
+    // a day's events are a few for each boat at each lock; ten thousand times that means
+    // the day can never end, which is a fault to report rather than hang on
+    let limit = 10_000 * (arrivals.len() + 1) * (sim.units.len() + 1);
+    let mut events = 0;
     while let Some((t, e)) = sim.pop() {
+        events += 1;
+        if events > limit {
+            return Err(Error::Schedule(format!(
+                "the day does not end: {e:?} at {t:.0} s"
+            )));
+        }
         if sim.settings.leaks && t > clock {
             for (total, v) in sim.day.leaked.iter_mut().zip(sim.works.leak(t - clock)) {
                 *total += v;
@@ -456,6 +473,11 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
                     sim.start(unit, t);
                 }
             }
+            Event::Reopen { unit } => {
+                sim.reopening[unit] = false;
+                sim.holding[unit] = false;
+                sim.start(unit, t);
+            }
             Event::Free { unit } => {
                 sim.busy[unit] = false;
                 sim.start(unit, t);
@@ -466,5 +488,10 @@ pub fn run(flight: &Flight, arrivals: &[Arrival], settings: Settings) -> Result<
     sim.day.to_bottom = sim.works.content(crate::working::Body::Reach(reaches - 1)) - bottom
         + sim.day.spilt[reaches - 1];
     sim.day.logs = sim.logs.into_iter().flatten().collect();
+    for log in sim.day.logs.iter().filter(|l| !l.finished.is_finite()) {
+        sim.day
+            .warnings
+            .push(format!("{} never got through the flight", log.boat));
+    }
     Ok(sim.day)
 }

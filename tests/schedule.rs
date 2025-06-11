@@ -339,3 +339,50 @@ fn a_back_pump_returns_water_to_the_top() {
     );
     assert_eq!(without.pumped, 0.0);
 }
+
+#[test]
+fn a_boat_held_for_a_partner_at_closing_is_not_forgotten() {
+    let s = Settings {
+        start: Level::Full,
+        hold: 300.0,
+        hours: Some((8.0 * 3600.0, 12.0 * 3600.0)),
+        ..Settings::default()
+    };
+    // she comes alone just before noon, is held for a partner, and the flight shuts
+    let day = schedule::run(
+        &flight(),
+        &[arrive("Lone", Direction::Down, 11.95 * 3600.0)],
+        s,
+    )
+    .unwrap();
+    let log = &day.logs[0];
+    assert!(log.finished.is_finite(), "{log:?}");
+    assert!(log.trail[0].started >= 86_400.0 + 8.0 * 3600.0, "{log:?}");
+    assert!(day.warnings.is_empty(), "{:?}", day.warnings);
+}
+
+#[test]
+fn an_awkward_opening_time_still_opens() {
+    // an opening time that does not survive adding a day and taking it off again exactly
+    let open = 27_659.554_201_419_57;
+    let s = Settings {
+        start: Level::Full,
+        hold: 300.0,
+        hours: Some((open, 50_643.420_528_031_376)),
+        ..Settings::default()
+    };
+    let late = [
+        arrive("Late", Direction::Down, 56_386.8),
+        arrive("Later", Direction::Up, 57_000.0),
+    ];
+    let day = schedule::run(&flight(), &late, s).unwrap();
+    assert!(
+        day.logs.iter().all(|l| l.finished.is_finite()),
+        "{:?}",
+        day.logs
+    );
+    assert!(day
+        .logs
+        .iter()
+        .all(|l| l.trail[0].started >= 86_400.0 + open - 1e-3));
+}

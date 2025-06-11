@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 pub(crate) use shared::{cell, emit, Form};
-use shared::{day_of, opening_hours, read_text, Pick, Stand, Way};
+use shared::{read_text, Pick, Stand, Traffic, Way, Working};
 
 /// Writes a line to the output, a broken pipe an error like any other.
 macro_rules! say {
@@ -191,18 +191,8 @@ enum Command {
     Day {
         /// the flight file
         flight: PathBuf,
-        /// the boats that came, as CSV; a made up summer day when left out
-        #[arg(long)]
-        arrivals: Option<PathBuf>,
-        /// boats in a made up day
-        #[arg(long, default_value_t = 40)]
-        boats: usize,
-        /// of every hundred boats in a made up day, how many go down
-        #[arg(long, default_value_t = 50)]
-        down: u32,
-        /// the seed of a made up day
-        #[arg(long, default_value_t = 1)]
-        seed: u64,
+        #[command(flatten)]
+        traffic: Traffic,
         /// how the keeper picks the next boat
         #[arg(long, value_enum, default_value = "first")]
         policy: Pick,
@@ -212,24 +202,8 @@ enum Command {
         /// how long a lone boat waits for a partner, such as 5min
         #[arg(long, default_value = "0")]
         hold: String,
-        /// a boat's speed along the pounds, m/s
-        #[arg(long, default_value_t = 0.9)]
-        speed: f64,
-        /// how the chambers stand at dawn
-        #[arg(long, value_enum, default_value = "empty")]
-        start: Stand,
-        /// how far a pound may fall before water is run down to it, such as 6in
-        #[arg(long, default_value = "0.15 m", conflicts_with = "no_make_up")]
-        make_up: String,
-        /// leave the pounds to fall as they will
-        #[arg(long)]
-        no_make_up: bool,
-        /// the hours boats may be started through, such as 08:00-18:00
-        #[arg(long)]
-        hours: Option<String>,
-        /// a back pump lifting from the bottom pound to the top all day, such as 30l/s
-        #[arg(long)]
-        pump: Option<String>,
+        #[command(flatten)]
+        working: Working,
         /// list every boat's day
         #[arg(long, conflicts_with = "json")]
         log: bool,
@@ -310,18 +284,10 @@ enum Command {
     Compare {
         /// the flight file
         flight: PathBuf,
-        /// the boats that came, as CSV; a made up summer day when left out
-        #[arg(long)]
-        arrivals: Option<PathBuf>,
-        /// boats in a made up day
-        #[arg(long, default_value_t = 40)]
-        boats: usize,
-        /// of every hundred boats in a made up day, how many go down
-        #[arg(long, default_value_t = 50)]
-        down: u32,
-        /// the seed of a made up day
-        #[arg(long, default_value_t = 1)]
-        seed: u64,
+        #[command(flatten)]
+        traffic: Traffic,
+        #[command(flatten)]
+        working: Working,
         /// write the six days as JSON
         #[arg(long)]
         json: bool,
@@ -602,15 +568,16 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
         ),
         Command::Compare {
             flight,
-            arrivals,
-            boats,
-            down,
-            seed,
+            traffic,
+            working,
             json,
-        } => {
-            let arrivals = day_of(arrivals.as_deref(), boats, down, seed)?;
-            compare::run(out, &load(&flight)?, &arrivals, Default::default(), json)
-        }
+        } => compare::run(
+            out,
+            &load(&flight)?,
+            &traffic.arrivals()?,
+            working.settings()?,
+            json,
+        ),
         Command::Draw { flight, output } => {
             draw::long_section(out, &load(&flight)?, output.as_deref())
         }
@@ -670,49 +637,26 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
         }
         Command::Day {
             flight,
-            arrivals,
-            boats,
-            down,
-            seed,
+            traffic,
             policy,
             share,
             hold,
-            speed,
-            start,
-            make_up,
-            no_make_up,
-            hours,
-            pump,
+            working,
             log,
             json,
             csv,
             svg,
             section,
         } => {
-            let arrivals = day_of(arrivals.as_deref(), boats, down, seed)?;
+            let arrivals = traffic.arrivals()?;
             let settings = crate::schedule::Settings {
-                speed,
                 policy: match policy {
                     Pick::First => crate::schedule::Policy::FirstCome,
                     Pick::Ready => crate::schedule::Policy::Ready,
                 },
                 share,
                 hold: crate::units::parse(&hold, crate::units::Kind::Duration)?,
-                start: start.into(),
-                pump: match pump {
-                    Some(p) => crate::units::parse(&p, crate::units::Kind::Flow)?,
-                    None => 0.0,
-                },
-                hours: match hours {
-                    Some(h) => Some(opening_hours(&h)?),
-                    None => None,
-                },
-                make_up: if no_make_up {
-                    None
-                } else {
-                    Some(crate::units::parse(&make_up, crate::units::Kind::Length)?)
-                },
-                ..Default::default()
+                ..working.settings()?
             };
             let to = day::Outputs {
                 log,

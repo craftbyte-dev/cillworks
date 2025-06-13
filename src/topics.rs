@@ -139,7 +139,8 @@ paddle_area, paddle_cd, winding, gate_paddles, gate_paddle_outlet, gate_paddle_d
 culvert. [summit] takes boats, shares, per_boat, lining, streams, draw, [[summit.end]] and \
 [[summit.pump]] and [[summit.restriction]] with name, below, boats and per_boat; each \
 [[reservoir]] takes name, curve, draw_off, catchment, runoff, \
-compensation, feeder, feeder_loss and full.",
+compensation, feeder, feeder_loss and full. [times] takes gates, enter, leave, walk and \
+within: how long the jobs at a lock take, and how near the levels must come.",
     },
     Topic {
         name: "exits",

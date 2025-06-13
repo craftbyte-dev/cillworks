@@ -195,3 +195,26 @@ fn a_culvert_sets_the_ground_paddles() {
         .to_string()
         .contains("culvert width"));
 }
+
+#[test]
+fn a_flights_own_times() {
+    let f = spec::read(WHARF).unwrap();
+    assert_eq!(f.times, cillworks::timing::Times::default());
+    let text =
+        format!("{WHARF}\n[times]\ngates = \"75 s\"\nenter = \"2 min\"\nwithin = \"2 cm\"\n");
+    let t = spec::read(&text).unwrap().times;
+    assert_eq!(t.gates, 75.0);
+    assert_eq!(t.enter, 120.0);
+    assert_eq!(t.leave, cillworks::timing::Times::default().leave);
+    assert!((t.within - 0.02).abs() < 1e-12);
+    let bad = format!("{WHARF}\n[times]\nwithin = \"0 m\"\n");
+    assert!(spec::read(&bad)
+        .unwrap_err()
+        .to_string()
+        .contains("within must be more"));
+    let bad = format!("{WHARF}\n[times]\ngates = \"slow\"\n");
+    assert!(spec::read(&bad)
+        .unwrap_err()
+        .to_string()
+        .contains("times: gates"));
+}

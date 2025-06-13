@@ -45,3 +45,34 @@ fn the_capacity_command() {
     );
     assert!(last.ends_with(" all one way"));
 }
+
+#[test]
+fn heavy_gates_cut_what_a_flight_passes() {
+    let quick = common::file("capacity-quick.toml", common::FLIGHT);
+    let slow = common::file(
+        "capacity-slow.toml",
+        &format!(
+            "{}\n[times]\ngates = \"2 min\"\nwalk = \"45 s\"\n",
+            common::FLIGHT
+        ),
+    );
+    let last = |path: &std::path::Path| -> f64 {
+        let r = run(&["capacity", path.to_str().unwrap(), "--json"]);
+        let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+        v[3]["one_way"].as_f64().unwrap()
+    };
+    assert!(last(&slow) > last(&quick) + 300.0);
+    let r = run(&["day", slow.to_str().unwrap(), "--boats", "6", "--json"]);
+    let s: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    let r = run(&["day", quick.to_str().unwrap(), "--boats", "6", "--json"]);
+    let q: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    let wait = |v: &serde_json::Value| -> f64 {
+        v["boats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["finished_s"].as_f64().unwrap() - b["arrived_s"].as_f64().unwrap())
+            .sum()
+    };
+    assert!(wait(&s) > wait(&q));
+}

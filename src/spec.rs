@@ -36,6 +36,7 @@ use crate::reservoir::Reservoir;
 use crate::season::{self, Plan};
 use crate::sidepond;
 use crate::summit::{BackPump, End, Summit};
+use crate::timing::Times;
 use crate::units::{self, Kind};
 use serde::Deserialize;
 
@@ -110,6 +111,17 @@ struct RawFile {
     summit: Option<RawSummit>,
     #[serde(default)]
     reservoir: Vec<RawReservoir>,
+    times: Option<RawTimes>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawTimes {
+    gates: Option<String>,
+    enter: Option<String>,
+    leave: Option<String>,
+    walk: Option<String>,
+    within: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -185,6 +197,8 @@ pub struct Water {
 pub struct File {
     pub flight: Flight,
     pub water: Option<Water>,
+    /// how long the jobs at a lock take here
+    pub times: Times,
 }
 
 /// Reads a quantity from the first of the given texts that is present, naming where it
@@ -353,7 +367,15 @@ pub fn read(text: &str) -> Result<File> {
         }
         None => None,
     };
-    Ok(File { flight, water })
+    let times = match &raw.times {
+        Some(t) => times_of(t)?,
+        None => Times::default(),
+    };
+    Ok(File {
+        flight,
+        water,
+        times,
+    })
 }
 
 fn water_of(raw: &RawSummit, reservoirs: &[RawReservoir], flight: &Flight) -> Result<Water> {
@@ -471,6 +493,34 @@ fn restrictions(raw: &[RawRestriction]) -> Result<Vec<season::Restriction>> {
         });
     }
     Ok(out)
+}
+
+/// The times a flight's jobs take, where its file says, the usual where it does not.
+fn times_of(raw: &RawTimes) -> Result<Times> {
+    let mut t = Times::default();
+    let read = |text: &Option<String>, what: &str| quantity(&[text], Kind::Duration, "times", what);
+    if let Some(v) = read(&raw.gates, "gates")? {
+        t.gates = v;
+    }
+    if let Some(v) = read(&raw.enter, "enter")? {
+        t.enter = v;
+    }
+    if let Some(v) = read(&raw.leave, "leave")? {
+        t.leave = v;
+    }
+    if let Some(v) = read(&raw.walk, "walk")? {
+        t.walk = v;
+    }
+    if let Some(v) = quantity(&[&raw.within], Kind::Length, "times", "within")? {
+        t.within = v;
+    }
+    let all = [t.gates, t.enter, t.leave, t.walk];
+    if all.iter().any(|v| *v < 0.0) || t.within.is_nan() || t.within <= 0.0 {
+        return Err(Error::File(
+            "times: the jobs cannot take less than nothing, and within must be more".into(),
+        ));
+    }
+    Ok(t)
 }
 
 fn flight_of(raw: &RawFile) -> Result<Flight> {

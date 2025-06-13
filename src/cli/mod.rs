@@ -483,7 +483,10 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             flight,
             hours,
             json,
-        } => capacity::run(out, &load(&flight)?, hours.clamp(1.0, 24.0), json),
+        } => {
+            let file = crate::spec::load_file(&flight)?;
+            capacity::run(out, &file.flight, &file.times, hours.clamp(1.0, 24.0), json)
+        }
         Command::Boats { flight, json } => {
             let flight = match flight {
                 Some(p) => Some(load(&p)?),
@@ -571,13 +574,14 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             traffic,
             working,
             json,
-        } => compare::run(
-            out,
-            &load(&flight)?,
-            &traffic.arrivals()?,
-            working.settings()?,
-            json,
-        ),
+        } => {
+            let file = crate::spec::load_file(&flight)?;
+            let base = crate::schedule::Settings {
+                times: file.times,
+                ..working.settings()?
+            };
+            compare::run(out, &file.flight, &traffic.arrivals()?, base, json)
+        }
         Command::Draw { flight, output } => {
             draw::long_section(out, &load(&flight)?, output.as_deref())
         }
@@ -665,7 +669,12 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
                 svg: svg.as_deref(),
                 section: section.as_deref(),
             };
-            day::run(out, &load(&flight)?, &arrivals, settings, &to)
+            let file = crate::spec::load_file(&flight)?;
+            let settings = crate::schedule::Settings {
+                times: file.times,
+                ..settings
+            };
+            day::run(out, &file.flight, &arrivals, settings, &to)
         }
         Command::Pass {
             flight,

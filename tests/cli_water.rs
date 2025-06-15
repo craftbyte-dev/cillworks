@@ -142,3 +142,36 @@ fn a_fill_charted() {
         cillworks::cli::USAGE
     );
 }
+
+#[test]
+fn a_flight_that_calls_a_chamber_full_sooner() {
+    let path = flight_file("fill-usual.toml");
+    let near = common::file(
+        "fill-near.toml",
+        &format!("{}\n[times]\nwithin = \"15 cm\"\n", common::FLIGHT),
+    );
+    let fill_of = |out: &str| -> String {
+        out.lines()
+            .find(|l| l.starts_with("Lock 1 "))
+            .unwrap()
+            .split_whitespace()
+            .nth(2)
+            .unwrap()
+            .to_string()
+    };
+    let usual = run(&["fill", &path]);
+    let sooner = run(&["fill", near.to_str().unwrap()]);
+    assert_eq!(sooner.code, OK, "{}", sooner.err);
+    // the minutes column: called full 15 cm short, the chamber is full sooner
+    let minutes = |s: String| -> u32 { s.parse().unwrap() };
+    assert!(
+        minutes(fill_of(&sooner.out)) < minutes(fill_of(&usual.out)),
+        "{}\n{}",
+        usual.out,
+        sooner.out
+    );
+    let r = run(&["check", near.to_str().unwrap()]);
+    assert_eq!(r.code, cillworks::cli::FINDINGS);
+    let r = run(&["report", near.to_str().unwrap(), "--boats", "4"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+}

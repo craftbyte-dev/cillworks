@@ -477,8 +477,11 @@ fn load(path: &std::path::Path) -> Result<crate::flight::Flight> {
 
 fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -> Result<i32> {
     match command {
-        Command::Info { flight, json } => info::run(out, &load(&flight)?, json, style),
-        Command::Check { flight, json } => check::run(out, &load(&flight)?, json),
+        Command::Info { flight, json } => {
+            let file = crate::spec::load_file(&flight)?;
+            info::run(out, &file.flight, &file.times, json, style)
+        }
+        Command::Check { flight, json } => check::run(out, &crate::spec::load_file(&flight)?, json),
         Command::Capacity {
             flight,
             hours,
@@ -718,7 +721,7 @@ fn dispatch(command: Command, out: &mut dyn Write, style: crate::units::Style) -
             };
             fill::run(
                 out,
-                &load(&flight)?,
+                &crate::spec::load_file(&flight)?,
                 lock.as_deref(),
                 every.max(1.0),
                 boat.as_ref(),

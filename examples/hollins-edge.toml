@@ -53,6 +53,10 @@ name = "Staircase top"
 name = "Staircase foot"
 below = { name = "Valley canal", length = "9 km", level = "139.8 m" }
 
+[times]             # heavy gates on the upper locks, and long walks between paddles
+gates = "50 s"
+walk = "25 s"
+
 [summit]
 boats = 46
 shares = [0.55, 0.45]

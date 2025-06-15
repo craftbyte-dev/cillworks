@@ -6,7 +6,6 @@ use crate::error::Result;
 use crate::filling;
 use crate::schedule::{self, Settings};
 use crate::spec::File;
-use crate::timing::Times;
 use crate::traffic;
 use crate::units;
 use std::fmt::Write as _;
@@ -32,7 +31,7 @@ pub(super) fn markdown(file: &File, boats: usize) -> Result<String> {
         "| lock | length | width | rise | lockful | fill | below |"
     );
     let _ = writeln!(w, "| --- | ---: | ---: | ---: | ---: | ---: | --- |");
-    let times = Times::default();
+    let times = file.times;
     for step in &f.steps {
         let l = &step.lock;
         let fill = filling::fill(&l.chamber, &l.top_paddles, times.within, 0.5)?;
@@ -66,7 +65,7 @@ pub(super) fn markdown(file: &File, boats: usize) -> Result<String> {
         );
     }
     let _ = writeln!(w, "\n## Worth looking at\n");
-    let found = check::flight(f)?;
+    let found = check::flight_with(f, &times)?;
     if found.is_empty() {
         let _ = writeln!(w, "Nothing.");
     }

@@ -186,3 +186,23 @@ fn feet_and_gallons() {
         r.out
     );
 }
+
+#[test]
+fn info_says_when_a_flight_keeps_its_own_times() {
+    let path = flight_file("info-usual.toml");
+    assert!(!run(&["info", &path]).out.contains("Here gates swing"));
+    let slow = common::file(
+        "info-slow.toml",
+        &format!(
+            "{}\n[times]\ngates = \"70 s\"\nwalk = \"30 s\"\n",
+            common::FLIGHT
+        ),
+    );
+    let r = run(&["info", slow.to_str().unwrap()]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    assert!(
+        r.out.contains("Here gates swing in 70 s, boats come in in 90 s and go out in 60 s, with 30 s walking between"),
+        "{}",
+        r.out
+    );
+}

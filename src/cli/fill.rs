@@ -4,21 +4,21 @@ use super::{cell, FINDINGS, OK};
 use crate::boat::Boat;
 use crate::error::{Error, Result};
 use crate::filling::{self, HAWSER_LIMIT};
-use crate::flight::Flight;
-use crate::timing::Times;
+use crate::spec::File;
 use crate::units::{self, GRAVITY};
 use std::io::Write;
 
 pub(super) fn run(
     out: &mut dyn Write,
-    flight: &Flight,
+    file: &File,
     lock: Option<&str>,
     every: f64,
     boat: Option<&Boat>,
     svg: Option<&std::path::Path>,
     csv: bool,
 ) -> Result<i32> {
-    let times = Times::default();
+    let flight = &file.flight;
+    let times = file.times;
     let mut heavy = 0;
     match lock {
         None => {

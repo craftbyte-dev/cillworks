@@ -3,10 +3,17 @@
 use super::{cell, OK};
 use crate::error::Result;
 use crate::flight::Flight;
+use crate::timing::Times;
 use crate::units::Style;
 use std::io::Write;
 
-pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool, style: Style) -> Result<i32> {
+pub(super) fn run(
+    out: &mut dyn Write,
+    flight: &Flight,
+    times: &Times,
+    json: bool,
+    style: Style,
+) -> Result<i32> {
     if json {
         super::emit(
             out,
@@ -64,6 +71,17 @@ pub(super) fn run(out: &mut dyn Write, flight: &Flight, json: bool, style: Style
         let first = flight.steps[group[0]].lock.name();
         let last = flight.steps[group[group.len() - 1]].lock.name();
         say!(out, "Staircase of {}: {first} to {last}", group.len());
+    }
+    if *times != Times::default() {
+        say!(
+            out,
+            "Here gates swing in {:.0} s, boats come in in {:.0} s and go out in {:.0} s, \
+             with {:.0} s walking between",
+            times.gates,
+            times.enter,
+            times.leave,
+            times.walk
+        );
     }
     say!(
         out,

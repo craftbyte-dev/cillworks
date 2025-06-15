@@ -23,8 +23,13 @@ pub struct Finding {
     pub what: String,
 }
 
-/// Everything found in a flight, in order down it.
+/// Everything found in a flight with the usual times at its locks, in order down it.
 pub fn flight(flight: &Flight) -> Result<Vec<Finding>> {
+    flight_with(flight, &Times::default())
+}
+
+/// Everything found in a flight whose lock jobs take the given times.
+pub fn flight_with(flight: &Flight, times: &Times) -> Result<Vec<Finding>> {
     flight.check()?;
     let mut out = Vec::new();
     let mut note = |at: &str, what: String| {
@@ -34,7 +39,6 @@ pub fn flight(flight: &Flight) -> Result<Vec<Finding>> {
         })
     };
     let nb = Boat::of_kind("narrowboat").expect("a known kind");
-    let times = Times::default();
     let reaches = flight.reaches();
     let last = reaches.len() - 1;
     for reach in reaches.iter().take(last).skip(1) {

@@ -129,3 +129,96 @@ fn marrowbys_side_ponds_save_half_its_water() {
     let plain = v["from_top_m3"].as_f64().unwrap();
     assert!(ponds < 0.75 * plain, "{ponds} {plain}");
 }
+
+#[test]
+fn the_newer_commands_on_the_examples() {
+    let hollins = ex("hollins-edge.toml");
+    let marrowby = ex("marrowby-rise.toml");
+    let cases: Vec<(Vec<String>, i32)> = vec![
+        (vec!["capacity".into(), hollins.clone()], OK),
+        (
+            vec![
+                "capacity".into(),
+                marrowby.clone(),
+                "--hours".into(),
+                "10".into(),
+            ],
+            OK,
+        ),
+        (
+            vec!["demand".into(), hollins.clone(), ex("hollins-months.csv")],
+            OK,
+        ),
+        (
+            vec!["yield".into(), hollins.clone(), ex("july-weather.csv")],
+            OK,
+        ),
+        (vec!["boats".into(), hollins.clone()], FINDINGS),
+        (
+            vec![
+                "compare".into(),
+                marrowby.clone(),
+                "--boats".into(),
+                "16".into(),
+            ],
+            OK,
+        ),
+        (
+            vec!["info".into(), hollins.clone(), "--imperial".into()],
+            OK,
+        ),
+    ];
+    for (args, want) in cases {
+        let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+        let r = run(&argv);
+        assert_eq!(r.code, want, "{argv:?}\n{}{}", r.out, r.err);
+    }
+}
+
+#[test]
+fn hollins_edge_keeps_its_own_times_and_its_year() {
+    let r = run(&["info", &ex("hollins-edge.toml")]);
+    assert!(r.out.contains("Here gates swing in 50 s"), "{}", r.out);
+    let r = run(&[
+        "demand",
+        &ex("hollins-edge.toml"),
+        &ex("hollins-months.csv"),
+    ]);
+    // August is the busiest month on the summit
+    assert!(
+        r.out.contains("The feeders work hardest in Aug"),
+        "{}",
+        r.out
+    );
+    let year = r.out.lines().find(|l| l.starts_with("year ")).unwrap();
+    assert!(year.contains(" 11168 "), "{year}");
+    let r = run(&["capacity", &ex("hollins-edge.toml")]);
+    // the staircase at the foot sets the pace
+    assert!(
+        r.out
+            .lines()
+            .last()
+            .unwrap()
+            .starts_with("Staircase top staircase of 2 sets the pace"),
+        "{}",
+        r.out
+    );
+}
+
+#[test]
+fn marrowbys_report_in_full() {
+    let r = run(&["report", &ex("marrowby-rise.toml"), "--boats", "20"]);
+    assert_eq!(r.code, OK, "{}", r.err);
+    for heading in [
+        "## Locks",
+        "## Pounds",
+        "## Worth looking at",
+        "## Capacity",
+        "## Boats",
+        "## A summer day of 20 boats",
+    ] {
+        assert!(r.out.contains(heading), "{heading}");
+    }
+    // a broad flight takes a widebeam both ways
+    assert!(r.out.contains("| widebeam | yes | yes |"), "{}", r.out);
+}

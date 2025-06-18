@@ -95,6 +95,13 @@ jobs:
           expect 3 $cw leaks examples/hollins-edge.toml examples/night-levels.csv
           expect 3 $cw soundings examples/hollins-edge.toml examples/dredging-survey.csv
           expect 0 $cw fill examples/marrowby-rise.toml --lock "Rise 3" --svg drawings/rise-3.svg
+          expect 0 $cw capacity examples/hollins-edge.toml
+          expect 0 $cw demand examples/hollins-edge.toml examples/hollins-months.csv
+          expect 0 $cw yield examples/hollins-edge.toml examples/july-weather.csv
+          expect 3 $cw boats examples/hollins-edge.toml
+          expect 0 $cw compare examples/marrowby-rise.toml --boats 16
+          expect 0 $cw pass examples/hollins-edge.toml --direction up --locks --svg drawings/hollins-up.svg
+          expect 0 $cw day examples/marrowby-rise.toml --boats 30 --section drawings/marrowby-low.svg
           for f in examples/*.toml; do
             name=$(basename "$f" .toml)
             $cw draw "$f" --output "drawings/$name.svg"
@@ -109,6 +116,9 @@ jobs:
           $cw paddle --width 0.45m --height 0.45m --head 2.4m --ratio 4
           $cw culvert --length 8m --width 0.6m --height 0.6m --bends 1
           $cw convert "19000 gal" m3
+          $cw explain
+          $cw explain ponds
+          $cw boats --imperial
           $cw new --locks 5 --staircase 2 --summit > new.toml
           $cw info new.toml
       - uses: actions/upload-artifact@v4

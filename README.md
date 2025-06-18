@@ -39,6 +39,7 @@ cillworks --help
 | `check`     | short pounds, cills, leaks, paddles, banks and bywashes to look at   |
 | `pass`      | one boat through the whole flight, and what the pounds did           |
 | `day`       | a day of boats: waits, turns, water, pounds; `--svg` for the chart   |
+| `capacity`  | the boats a day the flight can pass, and what sets the pace          |
 | `compare`   | the same day worked six ways                                         |
 | `summit`    | a day's water at the summit                                          |
 | `season`    | a season of weather at the summit, and the restrictions it brings    |
@@ -93,20 +94,24 @@ below = { name = "Basin", length = "400 m", level = "105.8 m" }
 
 Every quantity carries its unit, metric or imperial. A lock's rise may be left out and is
 worked from the pound levels. Locks may give side ponds, paddles, gate paddles and
-culverts; a `[summit]` and `[[reservoir]]` tables add the water above.
+culverts; a `[times]` table sets how long the jobs at a lock take; a `[summit]` and
+`[[reservoir]]` tables add the water above, with the canal's own restrictions if it has
+them.
 `cillworks explain files` lists every key.
 
 ## Examples
 
 `examples/` holds two flights, a narrow one with a staircase, a summit and a reservoir and
 a broad one with side ponds, with a day's arrivals, a July of weather, a night's level log
-and a dredging survey:
+a dredging survey and a year of boats by month:
 
 ```sh
 cillworks check examples/hollins-edge.toml
 cillworks day examples/hollins-edge.toml --arrivals examples/june-saturday.csv --svg day.svg
 cillworks season examples/hollins-edge.toml examples/july-weather.csv
 cillworks pass examples/marrowby-rise.toml --direction up --boat widebeam --locks
+cillworks demand examples/hollins-edge.toml examples/hollins-months.csv
+cillworks capacity examples/hollins-edge.toml
 ```
 
 ## Caveats
